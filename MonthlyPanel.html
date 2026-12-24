@@ -1,0 +1,359 @@
+<style>
+  .ax-card { background: #fff; border: 1px solid #d5dee2; border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; color: #10252e; }
+  .ax-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 3px 0; font-size: 14px; }
+  .ax-row.ax-total { border-top: 1px dashed #94a3b8; margin-top: 5px; padding-top: 7px; font-weight: 800; font-size: 15px; }
+  .ax-head { cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .ax-head b { font-size: 16px; }
+  .ax-adv { color: #15803d; font-weight: 800; }
+  .ax-due { color: #b91c1c; font-weight: 800; }
+  .ax-prof { color: #c2410c; font-weight: 900; }
+  .ax-mut { color: #64748b; font-size: 13px; }
+  .ax-btn { border: 0; background: #0b5c6b; color: #fff; padding: 8px 14px; border-radius: 10px; font-weight: 700; font-size: 14px; }
+  .ax-btn.ax-green { background: #15803d; }
+  .ax-btn.ax-light { background: #fff; color: #0b5c6b; border: 1px solid #0b5c6b; }
+  .ax-sel, .ax-in { width: 100%; padding: 11px; border: 1px solid #cbd5e1; border-radius: 12px; font-size: 15px; font-weight: 600; background: #fff; color: #0f172a; margin-bottom: 10px; }
+  .ax-list { display: none; margin-top: 8px; border-top: 1px solid #e2e8f0; padding-top: 6px; }
+  .ax-hide .ax-num { filter: blur(7px); }
+  .ax-tag { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 99px; background: #fef3c7; color: #92400e; margin-right: 6px; }
+  .ax-warn { background: #fff7ed; border: 1px solid #fdba74; color: #9a3412; border-radius: 10px; padding: 7px 10px; margin-top: 6px; font-size: 13px; font-weight: 600; }
+  .ax-warn a { color: #1d4ed8; text-decoration: underline; cursor: pointer; font-weight: 800; margin-left: 4px; }
+  #axBanner { display: none; position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 100001; background: #b91c1c; color: #fff;
+              padding: 10px 12px; border-radius: 12px; font: 600 14px/1.4 system-ui, sans-serif; box-shadow: 0 6px 20px rgba(0,0,0,.35); }
+  #axBanner button { border: 0; background: #fff; color: #b91c1c; font-weight: 800; border-radius: 8px; padding: 6px 12px; margin-left: 8px; }
+
+  #axWaWrap { position: fixed; right: 12px; bottom: 76px; z-index: 99990; }
+  #axWaBtn { display: flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 50%;
+             background: #25d366; border: 2px solid #fff; box-shadow: 0 4px 14px rgba(0,0,0,.35);
+             text-decoration: none; font-size: 26px; line-height: 1; opacity: .95; }
+  #axWaMenu { display: none; position: absolute; right: 0; bottom: 62px; background: #fff; border-radius: 14px;
+              box-shadow: 0 8px 24px rgba(0,0,0,.35); padding: 6px; min-width: 215px; }
+  #axWaMenu small { display: block; padding: 4px 14px 6px; color: #64748b; font: 600 12px system-ui, sans-serif; }
+  #axWaMenu a { display: block; padding: 12px 14px; color: #0f172a; text-decoration: none; font: 700 15px system-ui, sans-serif; border-radius: 10px; }
+  #axWaMenu a + a { border-top: 1px solid #eef2f4; }
+</style>
+
+<script>
+(function () {
+  var MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function fmt(n) { return Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function customerNames() {
+    var l = (typeof globalCustomerSummaries !== 'undefined' && globalCustomerSummaries) ? globalCustomerSummaries : [];
+    return l.map(function (c) { return c.customerName; });
+  }
+
+  // ---------- 1. Default password warning ----------
+  var banner = document.createElement('div');
+  banner.id = 'axBanner';
+  banner.innerHTML = '⚠️ You are still using the weak default password. <button type="button" id="axBannerBtn">Change it now</button>';
+  document.documentElement.appendChild(banner);
+  document.getElementById('axBannerBtn').onclick = function () {
+    banner.style.display = 'none';
+    try { if (typeof openPasswordModal === 'function') openPasswordModal(); } catch (e) {}
+  };
+
+  function checkDefaultPassword() {
+    google.script.run.withSuccessHandler(function (isDefault) {
+      banner.style.display = isDefault ? 'block' : 'none';
+    }).isDefaultCredentials();
+  }
+
+  var origShow = window.showDashboard;
+  if (typeof origShow === 'function') {
+    window.showDashboard = function () {
+      var r = origShow.apply(this, arguments);
+      try { checkDefaultPassword(); } catch (e) {}
+      return r;
+    };
+  }
+
+  // ---------- 4. Similar customer name warning ----------
+  function norm(s) {
+    return String(s || '').toLowerCase().replace(/[^a-z0-9\u0980-\u09ff ]/g, '').replace(/\s+/g, ' ').trim();
+  }
+  function lev(a, b) {
+    var prev = [], i, j;
+    for (j = 0; j <= b.length; j++) prev[j] = j;
+    for (i = 1; i <= a.length; i++) {
+      var cur = [i];
+      for (j = 1; j <= b.length; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1));
+      }
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+  function suggest(val) {
+    var v = norm(val);
+    var res = { exact: false, list: [] };
+    if (v.length < 3) { res.exact = true; return res; }
+    customerNames().forEach(function (n) {
+      var m = norm(n);
+      if (m === v) { res.exact = true; return; }
+      var d = lev(v, m);
+      var lim = Math.max(1, Math.floor(Math.max(v.length, m.length) * 0.2));
+      if (d <= lim) res.list.push({ n: n, d: d });
+    });
+    res.list.sort(function (a, b) { return a.d - b.d; });
+    res.list = res.list.slice(0, 3);
+    return res;
+  }
+  function attachTypo(id) {
+    var inp = document.getElementById(id);
+    if (!inp || !inp.parentNode) return;
+    var warn = document.createElement('div');
+    warn.className = 'ax-warn';
+    warn.style.display = 'none';
+    inp.parentNode.insertBefore(warn, inp.nextSibling);
+    var timer = null;
+    function check() {
+      var r = suggest(inp.value);
+      if (r.exact || !r.list.length) { warn.style.display = 'none'; return; }
+      var h = '⚠️ A similar customer already exists:';
+      r.list.forEach(function (x) { h += ' <a data-n="' + esc(x.n) + '">' + esc(x.n) + '</a>'; });
+      h += ' — tap the name to use it, or ignore if this is a new customer.';
+      warn.innerHTML = h;
+      warn.style.display = 'block';
+    }
+    inp.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(check, 300); });
+    inp.addEventListener('blur', check);
+    warn.addEventListener('click', function (e) {
+      var a = e.target;
+      if (a && a.getAttribute && a.getAttribute('data-n')) {
+        inp.value = a.getAttribute('data-n');
+        warn.style.display = 'none';
+        inp.dispatchEvent(new Event('input'));
+      }
+    });
+  }
+  ['customerInfo', 'cashCustName', 'scCustName'].forEach(attachTypo);
+
+  // ---------- Menu cards + sections (Voided Entries, Monthly Profit) ----------
+  var list = document.getElementById('menuCardsListView');
+  var holder = document.getElementById('menuSingleSectionView');
+
+  function addMenu(id, label, borderClass) {
+    if (!list || !holder) return;
+    var card = document.createElement('div');
+    card.className = 'menu-launcher-card ' + borderClass;
+    card.innerHTML = '<span>' + label + '</span><span class="text-primary">➔</span>';
+    card.onclick = function () { window.openMenuSection(id, label); };
+    list.appendChild(card);
+
+    var sec = document.createElement('div');
+    sec.id = id;
+    sec.className = 'menu-section-content menu-detail-view';
+    sec.style.display = 'none';
+    holder.appendChild(sec);
+  }
+  addMenu('secProfit', '💰 Monthly Profit', 'border-warning');
+  addMenu('secVoided', '🗑️ Voided Entries', 'border-danger');
+
+  var origOpen = window.openMenuSection;
+  if (typeof origOpen === 'function') {
+    window.openMenuSection = function (id, title) {
+      var r = origOpen.apply(this, arguments);
+      try {
+        if (id === 'secVoided') loadVoided();
+        if (id === 'secProfit') loadProfit();
+      } catch (e) {}
+      return r;
+    };
+  }
+
+  // ---------- 6. Voided entries ----------
+  function loadVoided() {
+    var sec = document.getElementById('secVoided');
+    if (!sec) return;
+    sec.innerHTML = '<h5 class="fw-bold text-danger mb-2" style="font-size:18px;">🗑️ Voided Entries</h5>' +
+      '<div class="ax-mut" style="margin-bottom:10px;">Entries you voided earlier. Enter your admin password once, then tap Restore on any entry to bring it back into all totals.</div>' +
+      '<input type="password" id="axPw" class="ax-in" placeholder="Admin password">' +
+      '<div id="axVoidList"><div class="ax-mut">Loading...</div></div>';
+    google.script.run
+      .withSuccessHandler(renderVoided)
+      .withFailureHandler(function (e) {
+        document.getElementById('axVoidList').innerHTML = '<div class="ax-due">Could not load: ' + esc(e && e.message ? e.message : e) + '</div>';
+      })
+      .getVoidedEntries();
+  }
+
+  function renderVoided(rows) {
+    var box = document.getElementById('axVoidList');
+    if (!box) return;
+    if (!rows || !rows.length) { box.innerHTML = '<div class="ax-mut">No voided entries. 🎉</div>'; return; }
+    var html = '';
+    rows.forEach(function (r) {
+      html += '<div class="ax-card">' +
+        '<div class="ax-row"><span><span class="ax-tag">' + esc(r.kind) + '</span><b>' + esc(r.date) + '</b></span><span class="ax-due">AED ' + fmt(r.amount) + '</span></div>' +
+        '<div style="font-size:14px;"><b>' + esc(r.customer) + '</b></div>' +
+        '<div class="ax-mut">' + esc(r.text) + '</div>' +
+        '<div style="margin-top:8px;"><button type="button" class="ax-btn ax-green" onclick="axRestore(\'' + esc(r.sheet) + '\',' + r.row + ')">↩ Restore</button></div>' +
+      '</div>';
+    });
+    box.innerHTML = html;
+  }
+
+  window.axRestore = function (sheet, row) {
+    var pw = document.getElementById('axPw');
+    if (!pw || !pw.value) { alert('Please enter the admin password first.'); return; }
+    google.script.run
+      .withSuccessHandler(function (res) {
+        if (res && res.status === 'success') {
+          alert('Entry restored.');
+          try { renderDashboard(res.data); } catch (e) {}
+          loadVoided();
+        } else {
+          alert(res ? res.message : 'Error');
+        }
+      })
+      .withFailureHandler(function (e) { alert('Error: ' + (e && e.message ? e.message : e)); })
+      .restoreEntry(sheet, row, pw.value);
+  };
+
+  // ---------- 7. Monthly profit ----------
+  var profitData = [];
+
+  function loadProfit() {
+    var sec = document.getElementById('secProfit');
+    if (!sec) return;
+    sec.innerHTML = '<h5 class="fw-bold mb-2" style="font-size:18px; color:#c2410c;">💰 Monthly Profit</h5><div class="ax-mut">Loading...</div>';
+    google.script.run
+      .withSuccessHandler(function (d) { profitData = d || []; renderProfit(); })
+      .withFailureHandler(function (e) {
+        sec.innerHTML = '<div class="ax-due">Could not load: ' + esc(e && e.message ? e.message : e) + '</div>';
+      })
+      .getProfitReport();
+  }
+
+  window.axProfitYear = function (v) { renderProfit(parseInt(v, 10)); };
+
+  window.axToggleHide = function () {
+    var sec = document.getElementById('secProfit');
+    if (!sec) return;
+    sec.classList.toggle('ax-hide');
+    try { localStorage.setItem('ax_hide_profit', sec.classList.contains('ax-hide') ? '1' : '0'); } catch (e) {}
+  };
+
+  window.axToggleList = function (head) {
+    var l = head.parentNode.querySelector('.ax-list');
+    if (l) l.style.display = (l.style.display === 'block') ? 'none' : 'block';
+  };
+
+  function renderProfit(year) {
+    var sec = document.getElementById('secProfit');
+    if (!sec) return;
+
+    var years = [];
+    profitData.forEach(function (m) { if (years.indexOf(m.year) === -1) years.push(m.year); });
+    years.sort(function (a, b) { return b - a; });
+    var nowY = new Date().getFullYear();
+    if (!year) year = (years.indexOf(nowY) > -1) ? nowY : (years[0] || nowY);
+
+    var rows = profitData.filter(function (m) { return m.year === year; });
+    var tProfit = 0, tSent = 0, tCount = 0;
+    rows.forEach(function (m) { tProfit += m.profit; tSent += m.sent; tCount += m.count; });
+
+    var hidden = false;
+    try { hidden = localStorage.getItem('ax_hide_profit') === '1'; } catch (e) {}
+    sec.classList.toggle('ax-hide', hidden);
+
+    var opts = '';
+    (years.length ? years : [year]).forEach(function (y) {
+      opts += '<option value="' + y + '"' + (y === year ? ' selected' : '') + '>' + y + '</option>';
+    });
+
+    var html = '<div class="ax-row" style="margin-bottom:8px;"><h5 class="fw-bold mb-0" style="font-size:18px; color:#c2410c;">💰 Monthly Profit</h5>' +
+      '<button type="button" class="ax-btn ax-light" onclick="axToggleHide()">👁 Hide / Show</button></div>' +
+      '<select class="ax-sel" onchange="axProfitYear(this.value)">' + opts + '</select>' +
+      '<div class="ax-card"><div class="ax-row"><span>Total profit ' + year + '</span><span class="ax-prof ax-num">AED ' + fmt(tProfit) + '</span></div>' +
+      '<div class="ax-row"><span>Total sent</span><span class="ax-num">AED ' + fmt(tSent) + '</span></div>' +
+      '<div class="ax-row"><span>Transfers</span><span class="ax-num">' + tCount + '</span></div></div>';
+
+    if (!rows.length) html += '<div class="ax-mut">No data for ' + year + '.</div>';
+
+    rows.forEach(function (m) {
+      html += '<div class="ax-card">' +
+        '<div class="ax-head" onclick="axToggleList(this)"><b>' + MONTHS[m.month - 1] + ' ' + m.year + '</b><span class="ax-prof ax-num">AED ' + fmt(m.profit) + ' ▾</span></div>' +
+        '<div class="ax-row"><span>Transfers</span><span class="ax-num">' + m.count + '</span></div>' +
+        '<div class="ax-row"><span>Sent</span><span class="ax-num">AED ' + fmt(m.sent) + '</span></div>' +
+        '<div class="ax-row"><span>Profit from transfers</span><span class="ax-num">AED ' + fmt(m.transferProfit) + '</span></div>' +
+        '<div class="ax-row"><span>Standalone fees</span><span class="ax-num">AED ' + fmt(m.fees) + '</span></div>' +
+        '<div class="ax-row ax-total"><span>Total profit</span><span class="ax-prof ax-num">AED ' + fmt(m.profit) + '</span></div>' +
+        '<div class="ax-list"><div class="ax-mut" style="margin-bottom:4px;">By customer</div>';
+      m.customers.forEach(function (c) {
+        html += '<div class="ax-row"><span>' + esc(c.name) + ' <span class="ax-mut">(' + c.count + ' · sent ' + fmt(c.sent) + ')</span></span><span class="ax-prof ax-num">' + fmt(c.profit) + '</span></div>';
+      });
+      html += '</div></div>';
+    });
+
+    sec.innerHTML = html;
+  }
+})();
+</script>
+
+<script>
+// ---------- WhatsApp button (bottom-right corner) ----------
+(function () {
+  var KEY = 'ax_wa_pref';
+  var isAndroid = /Android/i.test(navigator.userAgent || '');
+
+  function urlFor(kind) {
+    if (!isAndroid) return 'https://wa.me/';
+    var pkg = (kind === 'w4b') ? 'com.whatsapp.w4b' : 'com.whatsapp';
+    return 'intent://send/#Intent;scheme=whatsapp;package=' + pkg +
+           ';S.browser_fallback_url=' + encodeURIComponent('https://wa.me/') + ';end';
+  }
+  function getPref() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
+  function setPref(v) { try { localStorage.setItem(KEY, v); } catch (e) {} }
+
+  var wrap = document.createElement('div');
+  wrap.id = 'axWaWrap';
+  wrap.innerHTML =
+    '<div id="axWaMenu"><small>Which WhatsApp do you use?</small>' +
+      '<a id="axWaA" target="_top">💬 WhatsApp</a>' +
+      '<a id="axWaB" target="_top">💼 WhatsApp Business</a>' +
+    '</div>' +
+    '<a id="axWaBtn" target="_top" title="Open WhatsApp">💬</a>';
+  // Kept outside <body> so the app's colour/shade filter cannot shift it
+  document.documentElement.appendChild(wrap);
+
+  var btn = document.getElementById('axWaBtn');
+  var menu = document.getElementById('axWaMenu');
+  var a = document.getElementById('axWaA');
+  var b = document.getElementById('axWaB');
+
+  a.href = urlFor('wa');
+  b.href = urlFor('w4b');
+
+  function refresh() {
+    var p = getPref();
+    btn.href = p ? urlFor(p) : '#';
+  }
+  refresh();
+
+  btn.addEventListener('click', function (e) {
+    if (!getPref()) {
+      e.preventDefault();
+      menu.style.display = (menu.style.display === 'block') ? 'none' : 'block';
+    } else {
+      menu.style.display = 'none';
+    }
+  });
+
+  // long press on the button = choose WhatsApp / WhatsApp Business again
+  btn.addEventListener('contextmenu', function (e) {
+    e.preventDefault();
+    menu.style.display = 'block';
+  });
+
+  a.addEventListener('click', function () { setPref('wa'); menu.style.display = 'none'; refresh(); });
+  b.addEventListener('click', function () { setPref('w4b'); menu.style.display = 'none'; refresh(); });
+
+  document.addEventListener('click', function (e) {
+    if (menu.style.display === 'block' && !wrap.contains(e.target)) menu.style.display = 'none';
+  });
+})();
+</script>
