@@ -1,0 +1,508 @@
+<style>
+  .sp-sum { margin-top: 8px; font-size: 13px; font-weight: 600; line-height: 1.9; }
+  .sp-chip { display: inline-block; padding: 2px 10px; border-radius: 99px; margin: 0 4px 2px 0; background: #dcfce7; color: #166534; word-break: break-all; }
+  .sp-chip.sp-miss { background: #fff7ed; color: #9a3412; }
+  .sp-hint { color: #334155; margin: 4px 0; }
+  .sp-hint a { color: #1d4ed8; text-decoration: underline; cursor: pointer; font-weight: 800; }
+  .sp-flash { box-shadow: 0 0 0 3px rgba(34, 197, 94, .5) !important; border-color: #22c55e !important; }
+  .sp-card { background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 9px 12px; margin: 6px 0; color: #0f172a; }
+  .sp-cname { font-size: 14.5px; font-weight: 800; }
+  .sp-cmeta { font-size: 12.5px; color: #475569; font-weight: 600; word-break: break-all; margin: 2px 0 6px; }
+  .sp-mut { color: #b45309; font-weight: 600; }
+  .sp-use { border: 0; background: #2563eb; color: #fff; font-weight: 800; border-radius: 9px; padding: 6px 14px; font-size: 13px; }
+  .sp-scan { display: flex; gap: 8px; margin-top: 10px; }
+  .sp-scanbtn { flex: 1; border: 0; background: #0f172a; color: #fff; font-weight: 800; border-radius: 12px; padding: 10px 6px; font-size: 14px; }
+  .sp-scanbtn:disabled { opacity: .5; }
+  .sp-prev { display: block; max-width: 100%; max-height: 150px; border-radius: 10px; border: 1px solid #cbd5e1; margin: 6px 0; }
+  .sp-warn { background: #fff7ed; border: 1px solid #fdba74; color: #9a3412; border-radius: 10px; padding: 6px 10px; margin: 4px 0; font-size: 12.5px; font-weight: 600; }
+  .sp-err { background: #fef2f2; border: 1px solid #fca5a5; color: #b91c1c; border-radius: 10px; padding: 6px 10px; margin: 4px 0; font-size: 13px; font-weight: 600; }
+</style>
+
+<script>
+(function () {
+  var BANKS = {
+    SBIN: 'State Bank of India', HDFC: 'HDFC Bank', ICIC: 'ICICI Bank', UTIB: 'Axis Bank', PUNB: 'Punjab National Bank',
+    BARB: 'Bank of Baroda', CNRB: 'Canara Bank', UBIN: 'Union Bank of India', KKBK: 'Kotak Mahindra Bank', IDIB: 'Indian Bank',
+    BKID: 'Bank of India', YESB: 'Yes Bank', IDFB: 'IDFC First Bank', INDB: 'IndusInd Bank', FDRL: 'Federal Bank',
+    KARB: 'Karnataka Bank', MAHB: 'Bank of Maharashtra', UCBA: 'UCO Bank', CBIN: 'Central Bank of India',
+    IOBA: 'Indian Overseas Bank', PSIB: 'Punjab & Sind Bank', SIBL: 'South Indian Bank', CIUB: 'City Union Bank',
+    RATN: 'RBL Bank', AIRP: 'Airtel Payments Bank', PYTM: 'Paytm Payments Bank', JAKA: 'Jammu & Kashmir Bank',
+    TMBL: 'Tamilnad Mercantile Bank', KVBL: 'Karur Vysya Bank', ESFB: 'Equitas Small Finance Bank',
+    AUBL: 'AU Small Finance Bank', IPOS: 'India Post Payments Bank', DBSS: 'DBS Bank India',
+    SCBL: 'Standard Chartered Bank', HSBC: 'HSBC', CITI: 'Citibank', BDBL: 'Bandhan Bank', DLXB: 'Dhanlaxmi Bank',
+    KSCB: 'Kerala State Co-operative Bank', MSNU: 'Mehsana Urban Co-operative Bank', ORBC: 'Punjab National Bank'
+  };
+
+  var BD_BANKS = [
+    ['AB Bank', /\bab\.?\s*bank\b/i], ['Islami Bank Bangladesh', /islami\s*bank/i], ['Sonali Bank', /sonali/i],
+    ['Janata Bank', /janata\s*bank/i], ['Agrani Bank', /agrani/i], ['Rupali Bank', /rupali/i],
+    ['Dutch-Bangla Bank', /dutch[\s\-]*bangla/i], ['BRAC Bank', /brac\s*bank/i], ['City Bank', /\bcity\s*bank\b/i],
+    ['Eastern Bank', /eastern\s*bank/i], ['Prime Bank', /prime\s*bank/i], ['Pubali Bank', /pubali/i],
+    ['Uttara Bank', /uttara\s*bank/i], ['Mutual Trust Bank', /mutual\s*trust/i], ['NCC Bank', /\bncc\s*bank/i],
+    ['Trust Bank', /\btrust\s*bank/i], ['One Bank', /\bone\s*bank/i], ['Southeast Bank', /south\s*east\s*bank/i],
+    ['Social Islami Bank', /social\s*islami/i], ['EXIM Bank', /\bexim\s*bank/i], ['Jamuna Bank', /jamuna\s*bank/i],
+    ['Bank Asia', /bank\s*asia/i], ['Mercantile Bank', /mercantile/i], ['Shahjalal Islami Bank', /shahjalal/i],
+    ['Premier Bank', /premier\s*bank/i], ['Al-Arafah Islami Bank', /al[\s\-]*arafah/i], ['Standard Bank', /standard\s*bank\s*(?:ltd|limited)/i],
+    ['Bangladesh Krishi Bank', /krishi\s*bank/i], ['United Commercial Bank', /\bucb\b|united\s*commercial/i],
+    ['First Security Islami Bank', /first\s*security/i], ['Midland Bank', /midland\s*bank/i], ['Meghna Bank', /meghna\s*bank/i]
+  ];
+  var PK_BANKS = [
+    ['HBL', /\bhbl\b|habib\s*bank\s*(?:ltd|limited)/i], ['MCB Bank', /\bmcb\b/i], ['UBL', /\bubl\b|united\s*bank\s*limited/i],
+    ['Allied Bank', /allied\s*bank/i], ['Meezan Bank', /meezan/i], ['Bank Alfalah', /alfalah/i], ['Askari Bank', /askari/i],
+    ['Faysal Bank', /faysal/i], ['Bank Al Habib', /al\s*habib/i], ['Habib Metropolitan Bank', /habib\s*metro/i],
+    ['Soneri Bank', /soneri/i], ['JS Bank', /\bjs\s*bank/i], ['National Bank of Pakistan', /national\s*bank\s*of\s*pakistan|\bnbp\b/i]
+  ];
+  var WALLETS = [
+    { re: /b\s?kash/i, name: 'bKash', cur: 'BDT' }, { re: /nagad/i, name: 'Nagad', cur: 'BDT' },
+    { re: /\brocket\b/i, name: 'Rocket', cur: 'BDT' }, { re: /\bupay\b/i, name: 'Upay', cur: 'BDT' },
+    { re: /easy\s?paisa/i, name: 'Easypaisa', cur: 'PKR' }, { re: /jazz\s?cash/i, name: 'JazzCash', cur: 'PKR' },
+    { re: /sada\s?pay/i, name: 'SadaPay', cur: 'PKR' }, { re: /naya\s?pay/i, name: 'NayaPay', cur: 'PKR' }
+  ];
+
+  // Words that show a line is a label, an address or a sentence, not a person's name
+  var STOP = /\b(crew|currency|send|bank|branch|account|a\/c|acc|ifsc|ifs|swift|iban|details|detail|please|transfer|mobile|phone|contact|whatsapp|thanks|thank|regards|hello|dear|payment|rate|amount|code|number|address|city|type|saving|savings|current|pay|payable|rupees|taka|sum|valid|bearer|cheque|chq|date|email|gstin|road|street|nagar|colony|village|district|dist|tehsil|post|near|floor|plot|sector|market|name|rtgs|neft|imps|upi|new|status|india|bangladesh|pakistan|sign)\b/i;
+  var STOP_BN = /(নম্বর|নং|শাখা|ব্যাংক|হিসাব|একাউন্ট|অ্যাকাউন্ট|ঠিকানা|জেলা|বাংলাদেশ|থানা|উপজেলা)/;
+
+  var ACC_RE_SRC = '(?:\\ba\\s*\\/?\\s*c\\b|\\bacc(?:ount)?\\b|\\bacct\\b|হিসাব|নম্বর|নং)\\.?\\s*(?:no|number|num|#|নম্বর|নং)?\\.?\\s*[:\\-=]*\\s*(\\d[\\d \\-]{6,26}\\d)';
+  var NAME_LABEL = /(?:^|[^A-Za-z])(?:beneficiary(?:'s)?(?:\s*name)?|account\s*(?:holder(?:'s)?(?:\s*name)?|title|name)|a\s*\/?\s*c\s*(?:holder|name|title)|holder(?:\s*name)?|payee(?:\s*name)?|favou?ring|receiver(?:\s*name)?|recipient(?:\s*name)?|customer\s*name|rtgs\s*details|crew\s*name|name|নাম)\s*[:\-=]+\s*(.+)$/i;
+  var GENERIC_BANK = /((?:[A-Za-z][A-Za-z.&']*\s+){0,3}bank(?:\s+(?:ltd|limited|plc|pvt)\b\.?|\s+of\s+[A-Za-z]+(?:\s+[A-Za-z]+)?)?)\b/i;
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function tidy(s) {
+    return String(s || '').replace(/^\s*\d+[\).]\s*/, '').replace(/\s+/g, ' ').replace(/[.,:;\-]+$/, '').trim();
+  }
+  function cleanName(s) {
+    s = String(s || '').replace(/\s+(?:s\/o|d\/o|w\/o|c\/o|son\s+of|daughter\s+of|wife\s+of)\b.*$/i, '');
+    s = s.replace(/^(?:m\/s|mr|mrs|ms|shri|smt|sri)\.?\s+/i, '');
+    return tidy(s);
+  }
+  function nameLike(s) {
+    if (!s || s.length > 60 || /\d/.test(s)) return false;
+    var latin = /^[A-Za-z][A-Za-z .'\-]*$/.test(s);
+    var bn = /^[\u0980-\u09ff][\u0980-\u09ff .\-]*$/.test(s);
+    if (!latin && !bn) return false;
+    if (latin && STOP.test(s)) return false;
+    if (bn && STOP_BN.test(s)) return false;
+    var w = s.split(' ').filter(Boolean).length;
+    return w >= 2 && w <= 6;
+  }
+  function singleName(s) { return /^[A-Za-z]{4,25}$/.test(s) && !STOP.test(s); }
+
+  function normalize(raw) {
+    var digits = '০১২৩৪৫৬৭৮৯';
+    return String(raw || '')
+      .replace(/[০-৯]/g, function (d) { return String(digits.indexOf(d)); })
+      .replace(/[\u00a0\u200b-\u200f\u2028\u2029]/g, ' ')
+      .replace(/[·•‧∙]/g, '.')
+      .replace(/：/g, ':')
+      .replace(/[–—−]/g, '-')
+      .replace(/[⑆⑇⑈⑉]/g, ' ')
+      .replace(/\r/g, '');
+  }
+  function splitSegs(text) {
+    return text.split(/[\n\t|;]+|,\s+|,(?=[A-Za-z\u0980-\u09ff])/)
+      .map(function (x) { return x.replace(/\s+/g, ' ').trim(); })
+      .filter(function (x) { return x; });
+  }
+  function pickAcc(s) {
+    var t = String(s).trim();
+    var digits = t.replace(/\D/g, '');
+    var first = t.split(/[ \-]+/)[0].replace(/\D/g, '');
+    if (first.length >= 9 && first.length !== digits.length) return first;
+    return digits;
+  }
+
+  function findKnown(text) {
+    var i;
+    for (i = 0; i < BD_BANKS.length; i++) if (BD_BANKS[i][1].test(text)) return { name: BD_BANKS[i][0], cur: 'BDT' };
+    for (i = 0; i < PK_BANKS.length; i++) if (PK_BANKS[i][1].test(text)) return { name: PK_BANKS[i][0], cur: 'PKR' };
+    return null;
+  }
+  function findBank(seg) {
+    if (!seg) return null;
+    var k = findKnown(seg);
+    if (k) return k;
+    var m = seg.match(GENERIC_BANK);
+    if (!m) return null;
+    var name = tidy(m[1]);
+    if (/\b(account|details|detail|holder|name|a\/c|ifsc|branch|number|no|the|your|my|our|send|pay|please)\b/i.test(name)) return null;
+    return { name: name, cur: '' };
+  }
+  function labelledBank(segs, lo, hi, at) {
+    var best = '', bestD = 1e9, i, m, d;
+    for (i = lo; i <= hi; i++) {
+      m = segs[i].match(/(?:name\s*of\s*(?:the\s*)?bank|\bbank(?:\s*name)?)\s*[:\-=]+\s*(.+)$/i);
+      if (!m) continue;
+      var v = tidy(m[1].replace(/\s+(?:a\/c|acc(?:ount)?|ifsc|ifs|swift|branch)\b.*$/i, ''));
+      if (!v || /\d{5,}/.test(v)) continue;
+      d = Math.abs(i - at);
+      if (d < bestD) { bestD = d; best = v; }
+    }
+    return best;
+  }
+  function labelledName(s) {
+    if (/\bbank\s*name\b|name\s*of\s*(?:the\s*)?bank/i.test(s)) return '';
+    var m = s.match(NAME_LABEL);
+    if (!m) return '';
+    var v = cleanName(m[1].replace(/\s+(?:a\/c|acc(?:ount)?|ifsc|ifs|swift|bank|mobile|phone|branch)\b.*$/i, ''));
+    if (!v || /\d/.test(v) || v.length > 60) return '';
+    return v;
+  }
+  function nameIn(segs, lo, hi, at) {
+    var best = '', bestD = 1e9, i, d, v;
+    for (i = lo; i <= hi; i++) {
+      v = labelledName(segs[i]);
+      if (v) { d = Math.abs(i - at) + (i > at ? 0.3 : 0); if (d < bestD) { bestD = d; best = v; } }
+    }
+    if (best) return best;
+    bestD = 1e9;
+    for (i = lo; i <= hi; i++) {
+      v = cleanName(segs[i]);
+      if (nameLike(v)) { d = Math.abs(i - at) + (i > at ? 1.5 : 0); if (d < bestD) { bestD = d; best = v; } }
+    }
+    if (best) return best;
+    for (i = Math.min(at, hi); i >= lo; i--) {
+      v = cleanName(segs[i]);
+      if (singleName(v)) return v;
+    }
+    return '';
+  }
+
+  function findIfscs(segs) {
+    var out = [];
+    segs.forEach(function (s, i) {
+      var re = /\b([A-Za-z]{4})[0Oo]([A-Za-z0-9]{6})\b/g, m;
+      while ((m = re.exec(s)) !== null) {
+        if (!/\d/.test(m[2])) continue;
+        out.push({ seg: i, code: (m[1] + '0' + m[2]).toUpperCase() });
+      }
+    });
+    return out;
+  }
+  function findSwift(segs) {
+    for (var i = 0; i < segs.length; i++) {
+      var m = segs[i].match(/(?:swift|bic)(?:\s*code)?\s*[:\-=]*\s*([A-Za-z]{6}[A-Za-z0-9]{2}(?:[A-Za-z0-9]{3})?)\b/i);
+      if (m) return m[1].toUpperCase();
+    }
+    return '';
+  }
+  function detectWallet(text) {
+    for (var i = 0; i < WALLETS.length; i++) if (WALLETS[i].re.test(text)) return WALLETS[i];
+    return null;
+  }
+
+  function findAnchors(segs, wallet) {
+    var anchors = [], seen = {};
+    function add(a) { if (!a.acc || seen[a.acc]) return; seen[a.acc] = 1; anchors.push(a); }
+
+    segs.forEach(function (s, i) {
+      var re = new RegExp(ACC_RE_SRC, 'ig'), m;
+      while ((m = re.exec(s)) !== null) {
+        var acc = pickAcc(m[1]);
+        if (acc.length >= 8 && acc.length <= 20) add({ seg: i, acc: acc, kind: 'label', idx: m.index });
+      }
+    });
+
+    segs.forEach(function (s, i) {
+      var ib = s.match(/\b[A-Za-z]{2}\d{2}(?:[ ]?[A-Za-z0-9]{4}){3,7}(?:[ ]?[A-Za-z0-9]{1,3})?\b/);
+      if (!ib) return;
+      var cand = ib[0].replace(/\s+/g, '').toUpperCase();
+      if (cand.length >= 15 && cand.length <= 34 && (cand.slice(4).match(/\d/g) || []).length >= 6) {
+        add({ seg: i, acc: cand, kind: 'iban', idx: null });
+      }
+    });
+    if (anchors.length) return anchors;
+
+    if (wallet) {
+      segs.forEach(function (s, i) {
+        var m = s.match(/\b01[3-9][\d\-]{8,10}\b/) || s.match(/\b03\d{2}[\d\-]{7,8}\b/);
+        if (m) add({ seg: i, acc: m[0].replace(/\D/g, ''), kind: 'wallet', idx: null });
+      });
+      if (anchors.length) return anchors;
+    }
+
+    var cands = [];
+    segs.forEach(function (s, i) {
+      if (/(mobile|phone|contact|whatsapp|\btel\b|\bmob\b|\bcell\b|\bph\b)/i.test(s)) return;
+      var spaced = s.match(/^(?:\d{4} ){2,4}\d{1,6}$/);
+      if (spaced) {
+        var sd = s.replace(/\D/g, '');
+        if (sd.length >= 9 && sd.length <= 18) cands.push({ seg: i, acc: sd, kind: 'free', score: 1 });
+        return;
+      }
+      if (!/[A-Za-z\u0980-\u09ff]/.test(s) && s.split(' ').length >= 2) return;
+      var re = /\d[\d\-]{7,22}\d/g, m;
+      while ((m = re.exec(s)) !== null) {
+        if (s.charAt(m.index - 1) === '+') continue;
+        var digits = m[0].replace(/\D/g, '');
+        if (digits.length < 9 || digits.length > 18) continue;
+        if (digits.length === 10 && /^[6-9]/.test(digits)) continue;
+        var score = 0;
+        if (digits.length >= 12) score += 1;
+        if (i > 0 && nameLike(cleanName(segs[i - 1]))) score += 3;
+        var around = (segs[i - 1] || '') + ' ' + (segs[i + 1] || '');
+        if (/payable|cheque|chq|micr|sort code|branch code|valid|date/i.test(around)) score -= 2;
+        cands.push({ seg: i, acc: digits, kind: 'free', score: score });
+      }
+    });
+    if (cands.length > 1) {
+      var sorted = cands.slice().sort(function (a, b) { return b.score - a.score; });
+      if (sorted[0].score - sorted[1].score >= 2) cands = [sorted[0]];
+    }
+    cands.forEach(add);
+    return anchors;
+  }
+
+  function parse(raw) {
+    var text = normalize(raw);
+    var segs = splitSegs(text);
+    if (!segs.length) return [];
+    var wallet = detectWallet(text);
+    var ifscs = findIfscs(segs);
+    var anchors = findAnchors(segs, wallet);
+    var bengali = /[\u0980-\u09ff]/.test(text);
+
+    if (!anchors.length) anchors = [{ seg: ifscs.length ? ifscs[0].seg : 0, acc: '', kind: 'none', idx: null }];
+    anchors.sort(function (a, b) { return (a.seg - b.seg) || ((a.idx || 0) - (b.idx || 0)); });
+
+    var pairs = [];
+    ifscs.forEach(function (f, fi) {
+      anchors.forEach(function (a, ai) {
+        pairs.push({ ai: ai, fi: fi, d: Math.abs(f.seg - a.seg) + (f.seg < a.seg ? 0.5 : 0) });
+      });
+    });
+    pairs.sort(function (x, y) { return x.d - y.d; });
+    var usedA = {}, usedF = {}, codeOf = {};
+    pairs.forEach(function (p) {
+      if (usedA[p.ai] || usedF[p.fi]) return;
+      usedA[p.ai] = 1; usedF[p.fi] = 1; codeOf[p.ai] = ifscs[p.fi].code;
+    });
+    var swift = ifscs.length ? '' : findSwift(segs);
+
+    var out = [];
+    anchors.forEach(function (a, k) {
+      var lo = k === 0 ? 0 : Math.min(a.seg, Math.floor((anchors[k - 1].seg + a.seg) / 2) + 1);
+      var hi = k === anchors.length - 1 ? segs.length - 1 : Math.max(a.seg, Math.floor((a.seg + anchors[k + 1].seg) / 2));
+      var c = { acc: a.acc, code: codeOf[k] || '', name: '', bank: '', cur: '', inherited: false };
+
+      if (!c.code && swift && anchors.length === 1) c.code = swift;
+      if (!c.code && (a.kind === 'iban' || a.kind === 'wallet')) c.code = 'N/A';
+
+      c.name = nameIn(segs, lo, hi, a.seg);
+
+      var sameSeg = segs[a.seg] || '';
+      var before = (a.kind === 'label' && a.idx != null) ? sameSeg.slice(0, a.idx) : sameSeg;
+      var fb = findBank(before);
+      if (fb) c.bank = fb.name;
+      if (!c.bank) c.bank = labelledBank(segs, lo, hi, a.seg);
+      if (!c.bank && c.code && BANKS[c.code.slice(0, 4)]) c.bank = BANKS[c.code.slice(0, 4)];
+      if (!c.bank && wallet) c.bank = wallet.name;
+      if (!c.bank) {
+        var bestD = 1e9, i, f2;
+        for (i = lo; i <= hi; i++) {
+          if (nameLike(cleanName(segs[i])) && !/bank/i.test(segs[i])) continue;
+          f2 = findBank(segs[i]);
+          if (f2 && Math.abs(i - a.seg) < bestD) { bestD = Math.abs(i - a.seg); c.bank = f2.name; }
+        }
+      }
+
+      var kb = findKnown(c.bank) || findKnown(sameSeg);
+      if (/^[A-Z]{4}0/.test(c.code)) c.cur = 'INR';
+      else if (a.kind === 'iban' && /^PK/.test(c.acc)) c.cur = 'PKR';
+      else if (wallet) c.cur = wallet.cur;
+      else if (kb && kb.cur) c.cur = kb.cur;
+      else if (bengali) c.cur = 'BDT';
+
+      out.push(c);
+    });
+
+    for (var q = 1; q < out.length; q++) {
+      if (!out[q].name && out[q - 1].name) { out[q].name = out[q - 1].name; out[q].inherited = true; }
+    }
+    return out.filter(function (c) { return c.acc || c.name || c.bank || (c.code && c.code !== 'N/A'); });
+  }
+
+  // ---------- filling the form ----------
+  var ta = document.getElementById('smartPasteInput');
+  if (!ta) return;
+  ta.placeholder = 'Paste the beneficiary details in any format, or use a photo button below. They are detected automatically...';
+
+  var scanBar = document.createElement('div');
+  scanBar.className = 'sp-scan';
+  scanBar.innerHTML =
+    '<button type="button" class="sp-scanbtn" id="spCam">📷 Take photo</button>' +
+    '<button type="button" class="sp-scanbtn" id="spGal">🖼️ Choose photo</button>' +
+    '<input type="file" id="spFileCam" accept="image/*" capture="environment" style="display:none">' +
+    '<input type="file" id="spFileGal" accept="image/*" style="display:none">';
+  ta.parentNode.appendChild(scanBar);
+
+  var sum = document.createElement('div');
+  sum.className = 'sp-sum';
+  ta.parentNode.appendChild(sum);
+
+  var cands = [];
+  var previewUrl = '';
+  var fromScan = false;
+
+  function setVal(id, v) {
+    var el = document.getElementById(id);
+    if (!el || !v) return false;
+    el.value = v;
+    el.classList.add('sp-flash');
+    setTimeout(function () { el.classList.remove('sp-flash'); }, 1500);
+    return true;
+  }
+
+  function previewHtml() {
+    return (fromScan && previewUrl) ? '<img class="sp-prev" src="' + previewUrl + '">' : '';
+  }
+
+  function fill(c, fromList) {
+    var fields = [
+      ['custName', c.name, 'Name'],
+      ['accNo', c.acc, 'Account'],
+      ['bankName', c.bank, 'Bank'],
+      ['ifscCode', c.code, 'IFSC / Code']
+    ];
+    var html = previewHtml();
+    fields.forEach(function (f) {
+      if (setVal(f[0], f[1])) {
+        var extra = (f[0] === 'accNo' && /^\d+$/.test(f[1])) ? ' (' + f[1].length + ' digits)' : '';
+        html += '<span class="sp-chip">✓ ' + f[2] + ': ' + esc(f[1]) + extra + '</span>';
+      } else {
+        html += '<span class="sp-chip sp-miss">✗ ' + f[2] + ' not found</span>';
+      }
+    });
+    if (c.inherited) html += '<div class="sp-hint sp-mut">The name was taken from the line above. Please check it.</div>';
+    if (c.conf && c.conf !== 'high') html += '<div class="sp-warn">⚠️ The photo reading is not fully sure (' + esc(c.conf) + '). Check every digit against the photo.' + (c.notes ? ' ' + esc(c.notes) : '') + '</div>';
+    else if (c.notes) html += '<div class="sp-hint">' + esc(c.notes) + '</div>';
+    if (c.orig) html += '<div class="sp-hint">Name as written: ' + esc(c.orig) + '</div>';
+
+    var sel = document.getElementById('currencyType');
+    if (c.cur && sel && sel.value !== c.cur) {
+      var has = false;
+      for (var k = 0; k < sel.options.length; k++) if (sel.options[k].value === c.cur) has = true;
+      if (has) html += '<div class="sp-hint">Looks like a ' + c.cur + ' transfer. <a id="spCurLink">Set currency to ' + c.cur + '</a></div>';
+    }
+    html += '<div class="sp-hint" style="font-size:12px;">Always compare the digits with the original before sending.</div>';
+    if (fromList) html += '<div class="sp-hint"><a id="spBack">← Back to the list</a></div>';
+    sum.innerHTML = html;
+
+    var link = document.getElementById('spCurLink');
+    if (link) {
+      link.onclick = function () {
+        sel.value = c.cur;
+        try { if (typeof onCurrencyChange === 'function') onCurrencyChange(); } catch (e) {}
+        fill(c, fromList);
+      };
+    }
+    var back = document.getElementById('spBack');
+    if (back) back.onclick = showChooser;
+  }
+
+  function showChooser() {
+    var html = previewHtml() + '<div class="sp-hint"><b>' + cands.length + ' beneficiaries / accounts found.</b> Tap the correct one:</div>';
+    cands.forEach(function (c, i) {
+      html += '<div class="sp-card">' +
+        '<div class="sp-cname">' + esc(c.name || 'Name not found') + (c.inherited ? ' <span class="sp-mut">(name from above)</span>' : '') + '</div>' +
+        '<div class="sp-cmeta">' + esc(c.bank || 'Bank not found') + ' · A/C ' + esc(c.acc || '—') + ' · ' + esc(c.code || '—') + '</div>' +
+        '<button type="button" class="sp-use" data-i="' + i + '">Use this</button></div>';
+    });
+    sum.innerHTML = html;
+  }
+
+  sum.addEventListener('click', function (e) {
+    var t = e.target;
+    if (t && t.className === 'sp-use') {
+      var c = cands[parseInt(t.getAttribute('data-i'), 10)];
+      if (c) fill(c, true);
+    }
+  });
+
+  function run() {
+    var text = ta.value;
+    fromScan = false;
+    if (!text || !text.trim()) { sum.innerHTML = ''; cands = []; return; }
+    cands = parse(text);
+    if (cands.length === 1) fill(cands[0], false);
+    else if (cands.length > 1) showChooser();
+    else sum.innerHTML = '<span class="sp-chip sp-miss">✗ Nothing recognised yet. Check the text.</span>';
+  }
+
+  var timer = null;
+  // The text box already calls parseSmartDetails() on every change; this replaces it
+  window.parseSmartDetails = function () {
+    clearTimeout(timer);
+    timer = setTimeout(run, 400);
+  };
+  ta.addEventListener('paste', function () { setTimeout(run, 80); });
+
+  // ---------- photo reading ----------
+  function setBusy(b) {
+    document.getElementById('spCam').disabled = b;
+    document.getElementById('spGal').disabled = b;
+  }
+
+  function prepImage(file, cb) {
+    var reader = new FileReader();
+    reader.onerror = function () { cb('Could not open this photo.'); };
+    reader.onload = function () {
+      var img = new Image();
+      img.onerror = function () { cb('Could not open this photo.'); };
+      img.onload = function () {
+        var max = 1600;
+        var s = Math.min(1, max / Math.max(img.width, img.height));
+        var c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.width * s));
+        c.height = Math.max(1, Math.round(img.height * s));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        cb(null, c.toDataURL('image/jpeg', 0.85));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function handleFile(file) {
+    if (!file) return;
+    setBusy(true);
+    sum.innerHTML = '<div class="sp-hint">📷 Reading the photo... this takes a few seconds.</div>';
+    prepImage(file, function (err, dataUrl) {
+      if (err) { setBusy(false); sum.innerHTML = '<div class="sp-err">' + esc(err) + '</div>'; return; }
+      var b64 = dataUrl.split(',')[1];
+      google.script.run
+        .withSuccessHandler(function (res) {
+          setBusy(false);
+          if (!res || res.status !== 'success') {
+            sum.innerHTML = '<div class="sp-err">' + esc(res ? res.message : 'Error') + '</div>';
+            return;
+          }
+          previewUrl = dataUrl;
+          fromScan = true;
+          cands = res.beneficiaries.map(function (b) {
+            var code = b.ifsc || '';
+            if (!code && (b.currency === 'BDT' || b.currency === 'PKR')) code = 'N/A';
+            return { name: b.name, acc: b.account, code: code, bank: b.bank, cur: b.currency,
+                     inherited: false, conf: b.confidence, notes: b.notes, orig: b.nameOriginal };
+          });
+          if (cands.length === 1) fill(cands[0], false);
+          else showChooser();
+        })
+        .withFailureHandler(function (e) {
+          setBusy(false);
+          sum.innerHTML = '<div class="sp-err">Error: ' + esc(e && e.message ? e.message : e) + '</div>';
+        })
+        .scanBeneficiaryPhoto(b64, 'image/jpeg');
+    });
+  }
+
+  var fCam = document.getElementById('spFileCam');
+  var fGal = document.getElementById('spFileGal');
+  document.getElementById('spCam').onclick = function () { fCam.value = ''; fCam.click(); };
+  document.getElementById('spGal').onclick = function () { fGal.value = ''; fGal.click(); };
+  fCam.onchange = function () { handleFile(fCam.files[0]); };
+  fGal.onchange = function () { handleFile(fGal.files[0]); };
+})();
+</script>
