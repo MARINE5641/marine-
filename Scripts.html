@@ -1,0 +1,1134 @@
+<script>
+  var loadedRecords = [];
+  var globalCustomerSummaries = [];
+  var globalDashboardData = null;
+  var currentRatesData = [];
+  var selectedBaseColor = '#020617';
+  var pendingFormToSave = null;
+  var walletModalInstance = null, deleteModalInstance = null, passwordModalInstance = null, filterModalInstance = null, rateModalInstance = null, whatsappReceiptModalInstance = null, menuOffcanvasInstance = null, confirmTxModalInstance = null;
+
+  window.onload = function() {
+    try {
+      if(viewMode === 'admin') {
+        walletModalInstance = new bootstrap.Modal(document.getElementById('customerWalletModal'));
+        deleteModalInstance = new bootstrap.Modal(document.getElementById('deleteVerifyModal'));
+        passwordModalInstance = new bootstrap.Modal(document.getElementById('changePasswordModal'));
+        filterModalInstance = new bootstrap.Modal(document.getElementById('statementFilterModal'));
+        rateModalInstance = new bootstrap.Modal(document.getElementById('rateManagerModal'));
+        whatsappReceiptModalInstance = new bootstrap.Modal(document.getElementById('whatsappReceiptModal'));
+        confirmTxModalInstance = new bootstrap.Modal(document.getElementById('confirmTransactionModal'));
+        menuOffcanvasInstance = new bootstrap.Offcanvas(document.getElementById('menuOffcanvas'));
+
+        loadSavedBackgroundSettings();
+        loadSavedCustomColor();
+        fetchInitialRates();
+        setupColorPaletteListeners();
+
+        if (sessionStorage.getItem('isAdminLoggedIn') === 'true') {
+          showDashboard();
+        }
+      }
+    } catch (e) { console.error("Init Error:", e); }
+  };
+
+  function showPdfActionOverlay(url, downloadUrl, shareMsg, fileName) {
+    document.getElementById('generatedPdfUrl').value = url;
+    document.getElementById('pdfFileNameLabel').innerText = fileName ? ("File: " + fileName) : "Select how you want to send or open the PDF:";
+    document.getElementById('downloadPdfDirectBtn').href = downloadUrl || url;
+    document.getElementById('whatsappShareBtn').href = "https://api.whatsapp.com/send?text=" + encodeURIComponent((shareMsg || "Here is your MARINE EXCHANGE PDF link: ") + url);
+    document.getElementById('pdfActionOverlay').style.display = 'flex';
+  }
+
+  function closePdfActionOverlay() {
+    document.getElementById('pdfActionOverlay').style.display = 'none';
+  }
+
+  function openMainMenuOffcanvas() {
+    backToMenuCards();
+    if (menuOffcanvasInstance) menuOffcanvasInstance.show();
+    if (!globalDashboardData) {
+      loadDashboard();
+    } else {
+      renderWalletsOnly(globalCustomerSummaries);
+    }
+  }
+
+  function openMenuSection(sectionId, titleText) {
+    document.getElementById('menuCardsListView').style.display = 'none';
+    document.getElementById('menuSingleSectionView').style.display = 'block';
+    document.getElementById('menuBackBtn').style.display = 'inline-block';
+    document.getElementById('menuOffcanvasLabel').innerText = titleText;
+
+    document.querySelectorAll('.menu-section-content').forEach(function(el) {
+      el.style.display = 'none';
+    });
+    document.getElementById(sectionId).style.display = 'block';
+
+    if (sectionId === 'secWallets') {
+      renderWalletsOnly(globalCustomerSummaries);
+      loadDashboard();
+    }
+    if (sectionId === 'secDues') {
+      renderDues();
+    }
+    if (sectionId === 'secMonthly') {
+      renderMonthly();
+    }
+  }
+
+  function backToMenuCards() {
+    document.getElementById('menuSingleSectionView').style.display = 'none';
+    document.getElementById('menuCardsListView').style.display = 'block';
+    document.getElementById('menuBackBtn').style.display = 'none';
+    document.getElementById('menuOffcanvasLabel').innerText = '⚓ MARINE MANAGEMENT MENU 🚢';
+  }
+
+  function setupColorPaletteListeners() {
+    document.querySelectorAll('.color-box').forEach(function(box) {
+      box.addEventListener('click', function() {
+        selectedBaseColor = this.getAttribute('data-color');
+        document.querySelectorAll('.color-box').forEach(b => b.style.transform = 'scale(1)');
+        this.style.transform = 'scale(1.2)';
+        updateCustomColorShade();
+      });
+    });
+  }
+
+  function updateCustomColorShade() {
+    var sliderVal = document.getElementById('colorShadeSlider').value;
+    document.getElementById('shadeVal').innerText = sliderVal;
+
+    var brightnessFilter = 'brightness(' + (sliderVal / 100) + ')';
+    document.documentElement.style.setProperty('--text-color', selectedBaseColor);
+    document.body.style.color = selectedBaseColor;
+    document.body.style.filter = brightnessFilter;
+
+    localStorage.setItem('app_custom_base_color', selectedBaseColor);
+    localStorage.setItem('app_custom_shade_val', sliderVal);
+  }
+
+  function loadSavedCustomColor() {
+    var savedColor = localStorage.getItem('app_custom_base_color');
+    var savedShade = localStorage.getItem('app_custom_shade_val');
+    if (savedColor) {
+      selectedBaseColor = savedColor;
+      if (savedShade) {
+        document.getElementById('colorShadeSlider').value = savedShade;
+      }
+      updateCustomColorShade();
+    }
+  }
+
+  function fetchInitialRates() {
+    google.script.run.withSuccessHandler(function(res) {
+      if(res && res.status === 'success') {
+        currentRatesData = res.rates;
+        onCurrencyChange();
+      }
+    }).getCurrencyRates();
+  }
+
+  function previewBgFromFile(event) {
+    var file = event.target.files[0];
+    if (file) {
+      var reader = new FileReader();
+      reader.onload = function(e) {
+        document.getElementById('bgImageUrlInput').value = e.target.result;
+        document.getElementById('bgVideoUrlInput').value = '';
+      };
+      reader.readAsDataURL(file);
+    }
+  }
+
+  function previewBgVideoFromFile(event) {
+    var file = event.target.files[0];
+    if (file) {
+      var blobUrl = URL.createObjectURL(file);
+      document.getElementById('bgVideoUrlInput').value = blobUrl;
+      document.getElementById('bgImageUrlInput').value = '';
+    }
+  }
+
+  function applyVideoBackgroundSrc(src) {
+    var vidEl = document.getElementById('bgVideoLayer');
+    if (src) {
+      document.body.style.backgroundImage = 'none';
+      vidEl.src = src;
+      vidEl.style.display = 'block';
+      vidEl.play().catch(function() {});
+    } else {
+      vidEl.pause();
+      vidEl.removeAttribute('src');
+      vidEl.style.display = 'none';
+    }
+  }
+
+  function updateWallpaperAdjustments() {
+    var dark = document.getElementById('bgDarknessSlider').value;
+    var blur = document.getElementById('bgBlurSlider').value;
+    document.getElementById('darknessVal').innerText = dark;
+    document.getElementById('blurVal').innerText = blur;
+
+    var overlay = document.getElementById('wallpaperOverlay');
+    overlay.style.backgroundColor = 'rgba(0, 0, 0, ' + (dark / 100) + ')';
+    overlay.style.backdropFilter = 'blur(' + blur + 'px)';
+    overlay.style.webkitBackdropFilter = 'blur(' + blur + 'px)';
+  }
+
+  function applyCustomBackground() {
+    var vidUrl = document.getElementById('bgVideoUrlInput').value.trim();
+    var imgUrl = document.getElementById('bgImageUrlInput').value.trim();
+    var dark = document.getElementById('bgDarknessSlider').value;
+    var blur = document.getElementById('bgBlurSlider').value;
+
+    if (vidUrl) {
+      applyVideoBackgroundSrc(vidUrl);
+      localStorage.setItem('app_custom_video_bg', vidUrl);
+      localStorage.removeItem('app_custom_wallpaper');
+    } else if (imgUrl) {
+      applyVideoBackgroundSrc('');
+      localStorage.removeItem('app_custom_video_bg');
+      document.body.style.backgroundImage = 'url("' + imgUrl + '")';
+      localStorage.setItem('app_custom_wallpaper', imgUrl);
+    }
+
+    localStorage.setItem('app_wallpaper_darkness', dark);
+    localStorage.setItem('app_wallpaper_blur', blur);
+
+    updateWallpaperAdjustments();
+    alert("Wallpaper and adjustments applied successfully!");
+    if(menuOffcanvasInstance) menuOffcanvasInstance.hide();
+  }
+
+  function loadSavedBackgroundSettings() {
+    var savedVid = localStorage.getItem('app_custom_video_bg');
+    var savedBg = localStorage.getItem('app_custom_wallpaper');
+    var savedDark = localStorage.getItem('app_wallpaper_darkness');
+    var savedBlur = localStorage.getItem('app_wallpaper_blur');
+
+    if (savedVid && !savedVid.startsWith('blob:')) {
+      document.getElementById('bgVideoUrlInput').value = savedVid;
+      applyVideoBackgroundSrc(savedVid);
+    } else if (savedBg) {
+      document.body.style.backgroundImage = 'url("' + savedBg + '")';
+      document.getElementById('bgImageUrlInput').value = savedBg;
+    }
+
+    if (savedDark !== null) {
+      document.getElementById('bgDarknessSlider').value = savedDark;
+    }
+    if (savedBlur !== null) {
+      document.getElementById('bgBlurSlider').value = savedBlur;
+    }
+    updateWallpaperAdjustments();
+  }
+
+  function resetCustomBackground() {
+    applyVideoBackgroundSrc('');
+    document.body.style.backgroundImage = 'none';
+    localStorage.removeItem('app_custom_video_bg');
+    localStorage.removeItem('app_custom_wallpaper');
+    localStorage.removeItem('app_wallpaper_darkness');
+    localStorage.removeItem('app_wallpaper_blur');
+    document.getElementById('bgVideoUrlInput').value = '';
+    document.getElementById('bgVideoFilePicker').value = '';
+    document.getElementById('bgImageUrlInput').value = '';
+    document.getElementById('bgImageFilePicker').value = '';
+    document.getElementById('bgDarknessSlider').value = 20;
+    document.getElementById('bgBlurSlider').value = 0;
+    updateWallpaperAdjustments();
+    alert("Background reset to default!");
+    if(menuOffcanvasInstance) menuOffcanvasInstance.hide();
+  }
+
+  function previewCustomerPhotoFromFile(event) {
+    var file = event.target.files[0];
+    if (file) {
+      var reader = new FileReader();
+      reader.onload = function(e) {
+        document.getElementById('modalCustomerPhotoUrl').value = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+  }
+
+  function toggleSecret(el, key) {
+    var storageKey = 'secret_hidden_' + key;
+    var currentHidden = localStorage.getItem(storageKey) === 'true';
+
+    if (currentHidden) {
+      localStorage.setItem(storageKey, 'false');
+      if (el.getAttribute('data-real-val')) {
+        el.innerText = el.getAttribute('data-real-val');
+        el.removeAttribute('data-real-val');
+      }
+    } else {
+      localStorage.setItem(storageKey, 'true');
+      if (!el.getAttribute('data-real-val')) {
+        el.setAttribute('data-real-val', el.innerText);
+      }
+      el.innerText = '*****';
+    }
+  }
+
+  function applySavedSecrets() {
+    var keys = ['monthlyProfit', 'overallProfit', 'cashInHand', 'serviceChargeTotal', 'netProfit'];
+    keys.forEach(function(k) {
+      var isHidden = localStorage.getItem('secret_hidden_' + k) === 'true';
+      if (isHidden) {
+        var elId = '';
+        if (k === 'monthlyProfit') elId = 'monthlyProfitDisplay';
+        else if (k === 'overallProfit') elId = 'overallProfitDisplay';
+        else if (k === 'cashInHand') elId = 'cashInHandDisplay';
+        else if (k === 'serviceChargeTotal') elId = 'serviceChargeTotalDisplay';
+        else if (k === 'netProfit') elId = 'profitDisplay';
+
+        var el = document.getElementById(elId);
+        if (el && el.innerText !== '*****') {
+          el.setAttribute('data-real-val', el.innerText);
+          el.innerText = '*****';
+        }
+      }
+    });
+  }
+
+  function selectCustomerForTransfer(custName) {
+    document.getElementById('customerInfo').value = custName;
+    var transferCard = document.getElementById('quickTransferCard');
+    transferCard.scrollIntoView({ behavior: 'smooth' });
+    transferCard.style.borderColor = '#15803d';
+    setTimeout(function() {
+      transferCard.style.borderColor = '#3b82f6';
+    }, 1500);
+  }
+
+  function startEditTransfer(index) {
+    var rec = loadedRecords[index];
+    if (!rec) return;
+
+    document.getElementById('editRowIndex').value = rec.row;
+    document.getElementById('customerInfo').value = rec.customer || '';
+    document.getElementById('custName').value = rec.name || '';
+    document.getElementById('accNo').value = rec.account || '';
+
+    var bankVal = rec.bank || '';
+    var ifscVal = '';
+    var matchParen = bankVal.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+    if (matchParen) {
+      bankVal = matchParen[1].trim();
+      ifscVal = matchParen[2].trim();
+    }
+    document.getElementById('bankName').value = bankVal;
+    document.getElementById('ifscCode').value = ifscVal || 'N/A';
+
+    document.getElementById('totalAedInput').value = rec.aed || '';
+    document.getElementById('customerRate').value = rec.inrRate || '';
+    document.getElementById('totalInr').value = rec.totalInr || '';
+    document.getElementById('myRate').value = rec.myRate || '';
+    document.getElementById('serviceChargeInput').value = rec.serviceCharge || 0;
+    document.getElementById('thirdPartyCostInput').value = rec.thirdPartyCost || 0;
+    document.getElementById('txId').value = rec.txId || '';
+    document.getElementById('bankSource').value = rec.bankSource || '';
+    document.getElementById('remarks').value = rec.news || '';
+
+    document.getElementById('transferFormHeading').innerText = "✏️ Edit Transfer (Row #" + rec.row + ")";
+    document.getElementById('saveBtn').innerText = "Update Transfer";
+    document.getElementById('cancelEditBtn').style.display = "inline-block";
+
+    recalculateAll();
+    if (menuOffcanvasInstance) menuOffcanvasInstance.hide();
+    document.getElementById('quickTransferCard').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function cancelEditMode() {
+    document.getElementById('transForm').reset();
+    document.getElementById('editRowIndex').value = '0';
+    document.getElementById('transferFormHeading').innerText = "International transfer";
+    document.getElementById('saveBtn').innerText = "Send money";
+    document.getElementById('cancelEditBtn').style.display = "none";
+    onCurrencyChange();
+  }
+
+  function openCustomerWalletModal(custName) {
+    var cust = globalCustomerSummaries.find(function(c) { return c.customerName.toLowerCase() === custName.toLowerCase(); });
+    document.getElementById('modalOldCustName').value = custName;
+    document.getElementById('modalNewCustName').value = custName;
+    document.getElementById('modalCustomerPhotoUrl').value = cust ? (cust.photo || '') : '';
+    document.getElementById('modalCustomerFilePicker').value = '';
+    document.getElementById('modalAddCashInput').value = '';
+    document.getElementById('modalAddCashRemarks').value = '';
+    document.getElementById('modalCustomerTitle').innerText = "Wallet: " + custName;
+
+    var bal = cust ? cust.balanceRemaining : 0;
+    var balText = bal > 0 ? "<span class='text-success fw-bold'>Advance: +" + bal.toFixed(2) + " AED</span>" : (bal < 0 ? "<span class='text-danger fw-bold'>Due: -" + Math.abs(bal).toFixed(2) + " AED</span>" : "<span class='text-muted fw-bold'>Settled: 0.00 AED</span>");
+
+    document.getElementById('modalCustomerDetailsBox').innerHTML = 
+      '<div style="font-size:15.5px; font-weight:800; margin-bottom:5px;">Net Balance: ' + balText + '</div>' +
+      '<div style="font-size:13.5px; color:#334155;">Total Sent: <strong>' + (cust ? cust.totalAedSent.toFixed(2) : '0.00') + ' AED</strong> | Total Received: <strong class="text-success">' + (cust ? cust.cashReceived.toFixed(2) : '0.00') + ' AED</strong></div>';
+
+    document.getElementById('modalSendMoneyBtn').onclick = function() {
+      walletModalInstance.hide();
+      selectCustomerForTransfer(custName);
+    };
+
+    document.getElementById('modalStatementBtn').onclick = function() {
+      walletModalInstance.hide();
+      downloadCustomerStatementPdf(custName);
+    };
+
+    walletModalInstance.show();
+  }
+
+  function saveCustomerWalletModal() {
+    google.script.run.withSuccessHandler(function(data) {
+      walletModalInstance.hide(); 
+      renderDashboard(data);
+    }).updateCustomerWalletDetails(
+      document.getElementById('modalOldCustName').value,
+      document.getElementById('modalNewCustName').value,
+      document.getElementById('modalAddCashInput').value,
+      document.getElementById('modalAddCashRemarks').value,
+      document.getElementById('modalCustomerPhotoUrl').value
+    );
+  }
+
+  function openRateModal() {
+    rateModalInstance.show();
+    google.script.run.withSuccessHandler(function(res) {
+      if(res && res.status === 'success') {
+        currentRatesData = res.rates;
+        renderRateForm(res.rates);
+      }
+    }).getCurrencyRates();
+  }
+
+  function renderRateForm(rates) {
+    var html = '';
+    rates.forEach(function(r, idx) {
+      html += '<div class="card mb-3 p-3 border-primary shadow-sm bg-white">' +
+        '<div class="fw-bold text-dark mb-2" style="font-size:15.5px;">' + (r.flag || '') + ' ' + (r.name || '') + ' (' + (r.code || '') + ')</div>' +
+        '<div class="row g-2">' +
+          '<div class="col-4"><label class="form-label text-dark" style="font-size:12px;">Today</label><input type="text" class="form-control text-dark fw-bold" id="today_' + idx + '" value="' + (r.today || '') + '"></div>' +
+          '<div class="col-4"><label class="form-label text-dark" style="font-size:12px;">Yesterday</label><input type="text" class="form-control text-dark fw-bold" id="yesterday_' + idx + '" value="' + (r.yesterday || '') + '"></div>' +
+          '<div class="col-4"><label class="form-label text-dark" style="font-size:12px;">Day Before Yesterday</label><input type="text" class="form-control text-dark fw-bold" id="day_before_' + idx + '" value="' + (r.dayBeforeYesterday || '') + '"></div>' +
+        '</div>';
+
+      if (r.code === 'INR') {
+        html += '<div class="mt-3 pt-2 border-top">' +
+          '<div class="fw-bold text-primary mb-2" style="font-size:13.5px;">⚡ RTGS Rates (INR)</div>' +
+          '<div class="row g-2">' +
+            '<div class="col-4"><label class="form-label text-dark" style="font-size:12px;">RTGS Today</label><input type="text" class="form-control text-dark fw-bold" id="rtgs_today_' + idx + '" value="' + (r.rtgsToday || r.rtgs || '') + '"></div>' +
+            '<div class="col-4"><label class="form-label text-dark" style="font-size:12px;">RTGS Yesterday</label><input type="text" class="form-control text-dark fw-bold" id="rtgs_yesterday_' + idx + '" value="' + (r.rtgsYesterday || r.rtgs || '') + '"></div>' +
+            '<div class="col-4"><label class="form-label text-dark" style="font-size:12px;">RTGS Day Before Yesterday</label><input type="text" class="form-control text-dark fw-bold" id="rtgs_day_before_' + idx + '" value="' + (r.rtgsDayBeforeYesterday || r.rtgs || '') + '"></div>' +
+          '</div>' +
+        '</div>';
+      }
+
+      html += '</div>';
+    });
+    document.getElementById('rateInputsContainer').innerHTML = html;
+  }
+
+  function saveRateChanges() {
+    var updatedList = [];
+    currentRatesData.forEach(function(r, idx) {
+      var item = {
+        name: r.name,
+        code: r.code,
+        flag: r.flag,
+        today: document.getElementById('today_' + idx).value,
+        yesterday: document.getElementById('yesterday_' + idx).value,
+        dayBeforeYesterday: document.getElementById('day_before_' + idx).value
+      };
+
+      if (r.code === 'INR') {
+        var rToday = document.getElementById('rtgs_today_' + idx).value;
+        var rYesterday = document.getElementById('rtgs_yesterday_' + idx).value;
+        var rDayBefore = document.getElementById('rtgs_day_before_' + idx).value;
+        item.rtgsToday = rToday;
+        item.rtgsYesterday = rYesterday;
+        item.rtgsDayBeforeYesterday = rDayBefore;
+        item.rtgs = rToday;
+      }
+
+      updatedList.push(item);
+    });
+
+    google.script.run.withSuccessHandler(function(res) {
+      alert(res.message);
+      if (res && res.status === 'success') {
+        rateModalInstance.hide();
+        fetchInitialRates();
+      }
+    }).saveCurrencyRates(updatedList);
+  }
+
+  function generateCustomSlipPdf() {
+    var slipData = {
+      date: document.getElementById('customSlipDate').value,
+      desc: document.getElementById('customSlipDesc').value,
+      txId: document.getElementById('customSlipTxId').value,
+      amount: document.getElementById('customSlipAmount').value
+    };
+    if (!slipData.txId || !slipData.amount) return alert("Please provide Transaction ID and Amount!");
+    google.script.run.withSuccessHandler(function(res) {
+      if(res && res.url) {
+        showPdfActionOverlay(res.url, res.downloadUrl, "Here is your MARINE EXCHANGE slip PDF link: ", res.name);
+      } else alert("PDF link not found!");
+    }).createCustomSlipPdf(slipData);
+  }
+
+  function parseSmartDetails() {
+    var text = document.getElementById('smartPasteInput').value;
+    if (!text || text.trim() === "") return;
+    var lines = text.split('\n');
+    var name = "", acc = "", ifsc = "", bank = "";
+    lines.forEach(function(rawLine) {
+      var line = rawLine.trim(); if (!line) return;
+      var upperLine = line.toUpperCase();
+      if (upperLine.includes("A/C") || upperLine.includes("ACC")) {
+        var m = line.match(/\b[A-Z0-9\s]{9,34}\b/); if (m) acc = m[0].replace(/\s+/g, '');
+      } else if (upperLine.includes("SWIFT") || upperLine.includes("IFSC")) {
+        var m = line.match(/\b[A-Z0-9]{8,11}\b/i); if (m) ifsc = m[0];
+      } else if (upperLine.includes("BANK")) {
+        var p = line.split(/[:-]/); bank = p.length >= 2 ? p.slice(1).join(':').trim() : line;
+      } else if (upperLine.includes("NAME")) {
+        var p = line.split(/[:-]/); name = p.length >= 2 ? p.slice(1).join(':').trim() : line;
+      }
+    });
+    if (!acc) { var g = text.match(/\b\d{9,20}\b/); if (g) acc = g[0]; }
+    if (name) document.getElementById('custName').value = name;
+    if (acc) document.getElementById('accNo').value = acc;
+    if (ifsc) document.getElementById('ifscCode').value = ifsc;
+    if (bank) document.getElementById('bankName').value = bank;
+  }
+
+  function attemptLogin() {
+    var u = document.getElementById('loginUser').value.trim();
+    var p = document.getElementById('loginPass').value.trim();
+    if (!u || !p) return alert("Please enter username and password!");
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if(res.status === 'success') {
+          sessionStorage.setItem('isAdminLoggedIn', 'true');
+          showDashboard();
+        } else { alert(res.message); }
+      })
+      .withFailureHandler(function(err) {
+        alert("Server error: " + (err && err.message ? err.message : err));
+      })
+      .verifyLogin(u, p);
+  }
+
+  function showDashboard() {
+    document.getElementById('loginScreen').style.display = 'none';
+    document.getElementById('mainAppContainer').style.display = 'block';
+
+    var d = new Date();
+    var m = ('0' + (d.getMonth() + 1)).slice(-2);
+    var y = d.getFullYear().toString();
+    document.getElementById('filterMonth').value = m;
+    document.getElementById('filterYear').value = y;
+    document.getElementById('monthlyAcctMonth').value = m;
+    document.getElementById('monthlyAcctYear').value = y;
+
+    loadDashboard();
+  }
+
+  function openPasswordModal() { passwordModalInstance.show(); }
+  function saveNewCredentials() {
+    google.script.run.withSuccessHandler(function(res) {
+      alert(res.message); if(res.status === 'success') passwordModalInstance.hide();
+    }).updateAdminCredentials(document.getElementById('oldPassInput').value, document.getElementById('newUserInput').value, document.getElementById('newPassInput').value);
+  }
+
+  function loadDashboard() {
+    var m = document.getElementById('filterMonth').value;
+    var y = document.getElementById('filterYear').value;
+
+    if (m !== 'all') {
+      var monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+      var mName = monthNames[parseInt(m, 10) - 1];
+      document.getElementById('currentActiveMonthLabel').innerText = mName + " " + y;
+    } else {
+      document.getElementById('currentActiveMonthLabel').innerText = "All Time (" + y + ")";
+    }
+
+    google.script.run
+      .withSuccessHandler(renderDashboard)
+      .withFailureHandler(function(err) {
+        document.getElementById('customerCardsContainer').innerHTML = '<div class="text-center py-3 text-danger fw-bold">Failed to load wallets. Click Refresh.</div>';
+        alert("Server error: " + (err && err.message ? err.message : err));
+      })
+      .getInitialData({
+        month: m,
+        year: y,
+        search: document.getElementById('searchInput') ? document.getElementById('searchInput').value : ''
+      });
+  }
+
+  function applyArchiveFilter() {
+    loadDashboard();
+    if(menuOffcanvasInstance) menuOffcanvasInstance.hide();
+  }
+
+  function resetArchiveFilter() {
+    var d = new Date();
+    document.getElementById('filterMonth').value = ('0' + (d.getMonth() + 1)).slice(-2);
+    document.getElementById('filterYear').value = d.getFullYear().toString();
+    if(document.getElementById('searchInput')) document.getElementById('searchInput').value = '';
+    loadDashboard();
+    if(menuOffcanvasInstance) menuOffcanvasInstance.hide();
+  }
+
+  function submitCustomerCash() {
+    var cName = document.getElementById('cashCustName').value.trim();
+    var amt = parseFloat(document.getElementById('cashAmountInput').value);
+    if (!cName || isNaN(amt)) return alert("Please enter customer name and valid amount!");
+    google.script.run.withSuccessHandler(function(data) {
+      alert("Cash Added / Returned Successfully!");
+      document.getElementById('cashCustName').value = '';
+      document.getElementById('cashAmountInput').value = '';
+      document.getElementById('cashRemarksInput').value = '';
+      renderDashboard(data);
+    }).addCustomerCash(cName, amt, document.getElementById('cashRemarksInput').value);
+  }
+
+  function submitStandaloneServiceCharge() {
+    var cName = document.getElementById('scCustName').value.trim();
+    var amt = parseFloat(document.getElementById('scAmountInput').value);
+    var reason = document.getElementById('scReasonInput').value.trim();
+    if (!cName || isNaN(amt) || !reason) return alert("Please enter customer name, amount and reason!");
+    google.script.run.withSuccessHandler(function(data) {
+      alert("Dedicated Service Charge Saved Successfully!");
+      document.getElementById('scCustName').value = '';
+      document.getElementById('scAmountInput').value = '';
+      document.getElementById('scReasonInput').value = '';
+      renderDashboard(data);
+    }).addStandaloneServiceCharge(cName, amt, reason);
+  }
+
+  function promptDelete(rowNum, type, sheetName) {
+    document.getElementById('delTargetRow').value = rowNum;
+    document.getElementById('delTargetType').value = type;
+    document.getElementById('delTargetSheet').value = sheetName || 'Transfers';
+    deleteModalInstance.show();
+  }
+
+  function confirmAndDelete() {
+    var pass = document.getElementById('verifyDeletePass').value;
+    var row = document.getElementById('delTargetRow').value;
+    var type = document.getElementById('delTargetType').value;
+    var sheetName = document.getElementById('delTargetSheet').value;
+    if (!pass) return alert("Please enter password!");
+    google.script.run.withSuccessHandler(function(res) {
+      if (res && res.status === 'success') {
+        deleteModalInstance.hide();
+        document.getElementById('verifyDeletePass').value = '';
+        if (type === 'transfer') google.script.run.withSuccessHandler(renderDashboard).deleteRecord(row);
+        else if (type === 'serviceCharge') google.script.run.withSuccessHandler(renderDashboard).deleteServiceChargeRow(row);
+        else google.script.run.withSuccessHandler(renderDashboard).deleteCashHistoryRow(row, sheetName);
+        alert("Entry voided successfully! It is kept in the sheet marked VOID.");
+      } else { alert(res ? res.message : "Error"); }
+    }).verifyDeletePassword(pass);
+  }
+
+  function downloadCustomerStatementPdf(custName) {
+    document.getElementById('statementCustName').value = custName;
+    document.getElementById('statementTypeSelect').value = 'all';
+    document.getElementById('dateInputWrapper').style.display = 'none';
+    document.getElementById('dateRangeInputWrapper').style.display = 'none';
+    filterModalInstance.show();
+  }
+
+  function toggleDateInput() {
+    var type = document.getElementById('statementTypeSelect').value;
+    document.getElementById('dateInputWrapper').style.display = (type === 'specific') ? 'block' : 'none';
+    document.getElementById('dateRangeInputWrapper').style.display = (type === 'range') ? 'block' : 'none';
+  }
+
+  function generateFilteredStatementPdf() {
+    var custName = document.getElementById('statementCustName').value;
+    var type = document.getElementById('statementTypeSelect').value;
+    var specificDate = document.getElementById('targetStatementDate').value;
+    var fromDate = document.getElementById('targetFromDate').value;
+    var toDate = document.getElementById('targetToDate').value;
+
+    if (type === 'specific' && !specificDate) return alert("Please select specific date!");
+    if (type === 'range' && (!fromDate || !toDate)) return alert("Please select from and to dates!");
+
+    filterModalInstance.hide();
+    google.script.run.withSuccessHandler(function(res) {
+      if(res && res.url) {
+        showPdfActionOverlay(res.url, res.downloadUrl, "Here is your MARINE EXCHANGE statement PDF: ", res.name);
+      } else alert("PDF link not found!");
+    }).createCustomerStatementPdfFiltered(custName, type, specificDate, fromDate, toDate);
+  }
+
+  function copyPdfLink() {
+    var url = document.getElementById('generatedPdfUrl').value;
+    navigator.clipboard.writeText(url).then(function() {
+      alert("PDF link copied successfully!");
+    }, function() {
+      alert("Failed to copy link!");
+    });
+  }
+
+  function onCurrencyChange() {
+    var curr = document.getElementById('currencyType').value;
+    var flagMap = { "INR": "🇮🇳", "BDT": "🇧🇩", "PKR": "🇵🇰", "AED": "🇦🇪" };
+    document.getElementById('currencyFlag').innerText = flagMap[curr] || "🏳️";
+
+    var rateBox = document.getElementById('rateBoxWrapper');
+    if (curr === 'AED') {
+      rateBox.style.display = 'none';
+      document.getElementById('customerRate').value = '1';
+      document.getElementById('myRate').value = '1';
+    } else {
+      rateBox.style.display = 'block';
+      document.getElementById('custRateLabel').innerText = "Customer Rate (" + curr + ")";
+
+      if (currentRatesData && currentRatesData.length > 0) {
+        var found = currentRatesData.find(function(r) { return r.code === curr; });
+        if (found && found.today) {
+          document.getElementById('customerRate').value = found.today;
+          if (!document.getElementById('myRate').value) {
+            document.getElementById('myRate').value = found.today;
+          }
+        }
+      }
+    }
+    onAedInputChanged();
+  }
+
+  function onAedInputChanged() {
+    var curr = document.getElementById('currencyType').value;
+    var aed = parseFloat(document.getElementById('totalAedInput').value) || 0;
+    var custRate = parseFloat(document.getElementById('customerRate').value) || 0;
+
+    if (curr === 'AED') {
+      document.getElementById('totalInr').value = aed > 0 ? aed.toFixed(2) : '';
+    } else {
+      var totalRecv = (aed > 0 && custRate > 0) ? (aed * custRate) : 0;
+      document.getElementById('totalInr').value = totalRecv > 0 ? totalRecv.toFixed(2) : '';
+    }
+    recalculateAll();
+  }
+
+  function onReceiverInputChanged() {
+    var curr = document.getElementById('currencyType').value;
+    var recvAmt = parseFloat(document.getElementById('totalInr').value) || 0;
+    var custRate = parseFloat(document.getElementById('customerRate').value) || 0;
+
+    if (curr === 'AED') {
+      document.getElementById('totalAedInput').value = recvAmt > 0 ? recvAmt.toFixed(2) : '';
+    } else {
+      var aedVal = (recvAmt > 0 && custRate > 0) ? (recvAmt / custRate) : 0;
+      document.getElementById('totalAedInput').value = aedVal > 0 ? aedVal.toFixed(2) : '';
+    }
+    recalculateAll();
+  }
+
+  function onRateInputChanged() {
+    onAedInputChanged();
+  }
+
+  function recalculateAll() {
+    var curr = document.getElementById('currencyType').value;
+    var custAed = parseFloat(document.getElementById('totalAedInput').value) || 0;
+    var totalRecv = parseFloat(document.getElementById('totalInr').value) || 0;
+    var myRate = parseFloat(document.getElementById('myRate').value) || 0;
+    var serviceCharge = parseFloat(document.getElementById('serviceChargeInput').value) || 0;
+    var thirdPartyCost = parseFloat(document.getElementById('thirdPartyCostInput').value) || 0;
+
+    var myAedCost = (totalRecv > 0 && myRate > 0) ? (totalRecv / myRate) : 0;
+    var exchangeProfit = (curr === 'AED') ? 0 : ((custAed > 0 && myAedCost > 0) ? (custAed - myAedCost) : 0);
+    var totalProfit = exchangeProfit + serviceCharge - thirdPartyCost;
+
+    document.getElementById('customerAedDisplay').innerText = (custAed + serviceCharge).toFixed(2);
+    document.getElementById('profitDisplay').innerText = totalProfit.toFixed(2) + " AED";
+
+    applySavedSecrets();
+  }
+
+  function renderWalletsOnly(summaries) {
+    var list = summaries || [];
+    var cardHtml = '';
+    if (list.length > 0) {
+      list.forEach(function(c, cIdx) {
+        var bal = c.balanceRemaining || 0;
+        var balBadge = '';
+        if (bal > 0) {
+          balBadge = '<span class="text-receive-green fw-bold">Advance: +' + bal.toFixed(2) + '</span>';
+        } else if (bal < 0) {
+          balBadge = '<span class="text-return-red fw-bold">Due: -' + Math.abs(bal).toFixed(2) + '</span>';
+        } else {
+          balBadge = '<span class="text-muted fw-bold">Settled: 0.00</span>';
+        }
+
+        cardHtml += '<div class="customer-card-vertical">' +
+          '<div class="d-flex justify-content-between align-items-center mb-2">' +
+            '<div class="d-flex align-items-center gap-2">' +
+              (c.photo ? '<img src="' + c.photo + '" style="width:40px; height:40px; border-radius:50%; object-fit:cover;">' : '') +
+              '<span class="customer-title-lg">' + c.customerName + '</span>' +
+            '</div>' +
+            '<div>' +
+              '<button class="btn btn-outline-dark btn-sm py-1 px-2.5 me-1 fw-bold cust-stmt-btn" data-cust-idx="' + cIdx + '" style="font-size: 12.5px; border-radius:8px;">📄 Statement</button>' +
+              '<button class="btn btn-outline-secondary btn-sm py-1 px-2.5 fw-bold cust-edit-btn" data-cust-idx="' + cIdx + '" style="font-size: 12.5px; border-radius:8px;">Edit</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="row mb-1 opacity-85" style="font-size: 14px;">' +
+            '<div class="col-6">Total Sent + Fee: <strong style="color:inherit;">' + (c.totalAedSent ? c.totalAedSent.toFixed(2) : '0.00') + '</strong></div>' +
+            '<div class="col-6 text-end">Total Rcvd: <strong class="text-receive-green">' + (c.cashReceived ? c.cashReceived.toFixed(2) : '0.00') + '</strong></div>' +
+          '</div>' +
+          '<div class="p-2 rounded-3 bg-white bg-opacity-85 text-center text-dark" style="font-size: 14px;">' + balBadge + '</div>' +
+        '</div>';
+      });
+    } else {
+      cardHtml = '<div class="text-center py-3 opacity-75">No saved customers found</div>';
+    }
+
+    document.getElementById('customerCardsContainer').innerHTML = cardHtml;
+
+    document.querySelectorAll('.cust-edit-btn').forEach(function(el) {
+      el.addEventListener('click', function() {
+        var idx = parseInt(this.getAttribute('data-cust-idx'), 10);
+        if (globalCustomerSummaries[idx]) {
+          openCustomerWalletModal(globalCustomerSummaries[idx].customerName);
+        }
+      });
+    });
+
+    document.querySelectorAll('.cust-stmt-btn').forEach(function(el) {
+      el.addEventListener('click', function() {
+        var idx = parseInt(this.getAttribute('data-cust-idx'), 10);
+        if (globalCustomerSummaries[idx]) {
+          downloadCustomerStatementPdf(globalCustomerSummaries[idx].customerName);
+        }
+      });
+    });
+  }
+
+  function escHtml(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function round2js(n) { return Math.round((n || 0) * 100) / 100; }
+
+  function fmtBalance(n) {
+    n = round2js(n);
+    if (n > 0) return '<span class="text-receive-green">Advance +' + n.toFixed(2) + '</span>';
+    if (n < 0) return '<span class="text-return-red">Due ' + Math.abs(n).toFixed(2) + '</span>';
+    return '<span class="text-muted fw-bold">Settled 0.00</span>';
+  }
+
+  function dateKey(dstr) {
+    var p = String(dstr || '').split('/');
+    if (p.length < 3) return 0;
+    return parseInt(p[2], 10) * 12 + (parseInt(p[1], 10) - 1);
+  }
+
+  function renderDues() {
+    var box = document.getElementById('duesListBody');
+    if (!box) return;
+    var list = globalCustomerSummaries || [];
+    var dues = list.filter(function(c) { return round2js(c.balanceRemaining) < 0; })
+      .sort(function(a, b) { return a.balanceRemaining - b.balanceRemaining; });
+    var advs = list.filter(function(c) { return round2js(c.balanceRemaining) > 0; })
+      .sort(function(a, b) { return b.balanceRemaining - a.balanceRemaining; });
+
+    var totalDue = 0, totalAdv = 0;
+    dues.forEach(function(c) { totalDue += Math.abs(c.balanceRemaining); });
+    advs.forEach(function(c) { totalAdv += c.balanceRemaining; });
+
+    var html = '<div class="row g-2 mb-3">' +
+      '<div class="col-6"><div class="metric-card-box border"><div class="metric-title text-dark">Total Due (to collect)</div><div class="metric-val text-return-red">' + round2js(totalDue).toFixed(2) + '</div></div></div>' +
+      '<div class="col-6"><div class="metric-card-box border"><div class="metric-title text-dark">Total Advance (we hold)</div><div class="metric-val text-receive-green">' + round2js(totalAdv).toFixed(2) + '</div></div></div>' +
+      '</div>';
+
+    html += '<div class="fw-bold text-danger mb-2" style="font-size:15px;">🔴 Customers with DUE (' + dues.length + ')</div>';
+    if (dues.length === 0) {
+      html += '<div class="text-muted mb-3">No dues. 🎉</div>';
+    } else {
+      dues.forEach(function(c) {
+        html += '<div class="acct-card"><div class="acct-row"><b>' + escHtml(c.customerName) + '</b><span class="text-return-red">Due ' + Math.abs(c.balanceRemaining).toFixed(2) + ' AED</span></div></div>';
+      });
+    }
+
+    html += '<div class="fw-bold text-success mt-3 mb-2" style="font-size:15px;">🟢 Customers with ADVANCE (' + advs.length + ')</div>';
+    if (advs.length === 0) {
+      html += '<div class="text-muted">No advance balances.</div>';
+    } else {
+      advs.forEach(function(c) {
+        html += '<div class="acct-card"><div class="acct-row"><b>' + escHtml(c.customerName) + '</b><span class="text-receive-green">+' + c.balanceRemaining.toFixed(2) + ' AED</span></div></div>';
+      });
+    }
+    box.innerHTML = html;
+  }
+
+  function renderMonthly() {
+    var box = document.getElementById('monthlyAcctBody');
+    var mEl = document.getElementById('monthlyAcctMonth');
+    var yEl = document.getElementById('monthlyAcctYear');
+    if (!box || !mEl || !yEl) return;
+
+    var key = parseInt(yEl.value, 10) * 12 + (parseInt(mEl.value, 10) - 1);
+    var html = '';
+    var shown = 0;
+
+    (globalCustomerSummaries || []).forEach(function(c) {
+      var open = 0, rcv = 0, ret = 0, sent = 0;
+      (c.transactions || []).forEach(function(t) {
+        var k = dateKey(t.date), a = t.amount || 0;
+        if (k < key) {
+          open += a;
+        } else if (k === key) {
+          if (t.type === 'Cash Received') rcv += a;
+          else if (t.type === 'Cash Returned') ret += a;
+          else sent += a;
+        }
+      });
+      open = round2js(open); rcv = round2js(rcv); ret = round2js(ret); sent = round2js(sent);
+      if (open === 0 && rcv === 0 && ret === 0 && sent === 0) return;
+      var close = round2js(open + rcv + ret + sent);
+      shown++;
+
+      html += '<div class="acct-card">' +
+        '<div class="fw-bold mb-1" style="font-size:16px;">' + escHtml(c.customerName) + '</div>' +
+        '<div class="acct-row"><span>Opening (carried from before)</span><span>' + fmtBalance(open) + '</span></div>' +
+        '<div class="acct-row"><span>+ Received this month</span><span class="text-receive-green">' + rcv.toFixed(2) + '</span></div>' +
+        '<div class="acct-row"><span>- Returned this month</span><span class="text-return-red">' + Math.abs(ret).toFixed(2) + '</span></div>' +
+        '<div class="acct-row"><span>- Sent + fees this month</span><span class="text-return-red">' + Math.abs(sent).toFixed(2) + '</span></div>' +
+        '<div class="acct-row acct-total"><span>Closing (carries to next month)</span><span>' + fmtBalance(close) + '</span></div>' +
+      '</div>';
+    });
+
+    if (shown === 0) html = '<div class="text-center text-muted py-3">No customer activity or carried balance for this month.</div>';
+    box.innerHTML = html;
+  }
+
+  function renderDashboard(data) {
+    if (!data) {
+      renderWalletsOnly([]);
+      return;
+    }
+    globalDashboardData = data; 
+    loadedRecords = data.records || []; 
+    globalCustomerSummaries = data.customerSummary || [];
+
+    document.getElementById('monthlyReceivedDisplay').innerText = (data.monthlyReceived || 0) + " AED";
+    document.getElementById('monthlySentDisplay').innerText = (data.monthlySent || 0) + " AED";
+    document.getElementById('monthlyProfitDisplay').innerText = (data.monthlyProfit || 0) + " AED";
+    document.getElementById('overallReceivedDisplay').innerText = (data.overallReceived || 0) + " AED";
+    document.getElementById('overallSentDisplay').innerText = (data.overallSent || 0) + " AED";
+    document.getElementById('overallProfitDisplay').innerText = (data.overallProfit || 0) + " AED";
+    document.getElementById('cashInHandDisplay').innerText = (data.currentCash || 0) + " AED";
+    document.getElementById('serviceChargeTotalDisplay').innerText = (data.totalServiceCharge || 0) + " AED";
+
+    var monthLbl = document.getElementById('currentActiveMonthLabel');
+    var baseLbl = monthLbl.innerText.split(' • ')[0];
+    monthLbl.innerText = baseLbl + (data.accountsOk ? ' • ✓ Accounts balanced' : ' • ⚠ Accounts mismatch');
+
+    var horizontalScrollHtml = '';
+    var datalistHtml = '';
+
+    if(globalCustomerSummaries.length > 0) {
+      globalCustomerSummaries.forEach(function(c, cIdx) {
+        datalistHtml += '<option value="' + c.customerName + '">';
+        var bal = c.balanceRemaining || 0;
+        var ringClass = 'story-ring';
+        if (bal < 0) ringClass += ' due-ring';
+        else if (bal > 0) ringClass += ' adv-ring';
+
+        var avatarInner = c.photo ? '<img src="' + c.photo + '" class="customer-avatar-inner">' : '<div class="customer-avatar-inner">' + c.customerName.charAt(0).toUpperCase() + '</div>';
+
+        horizontalScrollHtml += '<div class="customer-scroll-card" data-cust-idx="' + cIdx + '" title="Click to view details or edit">' +
+          '<div class="' + ringClass + '">' + avatarInner + '</div>' +
+          '<div style="font-size: 12.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px rgba(255,255,255,0.9);" title="' + c.customerName + '">' + c.customerName + '</div>' +
+          '<div style="font-size: 12px; margin-top:2px;">' + (bal >= 0 ? '<span class="text-success fw-bold">+' + bal.toFixed(0) + '</span>' : '<span class="text-danger fw-bold">' + bal.toFixed(0) + '</span>') + '</div>' +
+        '</div>';
+      });
+    } else { 
+      horizontalScrollHtml = '<div class="text-center py-2 opacity-75" style="font-size: 13px;">No customers found</div>';
+    }
+
+    document.getElementById('horizontalCustomerScroll').innerHTML = horizontalScrollHtml;
+    document.getElementById('customerDatalist').innerHTML = datalistHtml;
+    renderWalletsOnly(globalCustomerSummaries);
+
+    document.querySelectorAll('.customer-scroll-card').forEach(function(el) {
+      el.addEventListener('click', function() {
+        var idx = parseInt(this.getAttribute('data-cust-idx'), 10);
+        if (globalCustomerSummaries[idx]) {
+          openCustomerWalletModal(globalCustomerSummaries[idx].customerName);
+        }
+      });
+    });
+
+    var balHtml = '';
+    if(data.balanceHistory && data.balanceHistory.length > 0) {
+      data.balanceHistory.forEach(function(b) {
+        var isRcv = (b.amount || 0) >= 0;
+        var rowClass = isRcv ? 'row-receive-highlight' : 'row-return-highlight';
+        var amtClass = isRcv ? 'text-receive-green fw-bold' : 'text-return-red fw-bold';
+        balHtml += '<tr class="' + rowClass + '">' +
+          '<td style="font-size:12px;" class="text-dark">' + (b.date || '') + '</td>' +
+          '<td class="' + (isRcv ? 'text-receive-green fw-bold' : 'text-return-red fw-bold') + '">' + (b.customer || '') + '</td>' +
+          '<td class="' + amtClass + '">' + (b.amount || 0) + '</td>' +
+          '<td style="font-size:12.5px;" class="' + (isRcv ? 'text-receive-green' : 'text-return-red') + '">' + (b.remarks||'-') + '</td>' +
+          '<td><button class="btn btn-danger btn-sm py-0.5 px-2" style="font-size:12px;" onclick="promptDelete(' + b.row + ', \'cash\', \'' + (b.sheet || 'Cash_Received') + '\')">Void</button></td>' +
+        '</tr>';
+      });
+    } else { balHtml = '<tr><td colspan="5">No history</td></tr>'; }
+    document.getElementById('balanceHistoryBody').innerHTML = balHtml;
+
+    var scHistHtml = '';
+    if(data.serviceChargeHistory && data.serviceChargeHistory.length > 0) {
+      data.serviceChargeHistory.forEach(function(sc) {
+        scHistHtml += '<tr class="table-warning">' +
+          '<td style="font-size:12px;" class="text-dark">' + (sc.date || '') + '</td>' +
+          '<td class="fw-bold text-dark">' + (sc.customer || '') + '</td>' +
+          '<td class="text-orange-profit fw-bold">' + (sc.amount || 0) + ' AED</td>' +
+          '<td style="font-size:12.5px;" class="text-dark">' + (sc.reason || '-') + '</td>' +
+          '<td><button class="btn btn-danger btn-sm py-0.5 px-2" style="font-size:12px;" onclick="promptDelete(' + sc.row + ', \'serviceCharge\', \'Service_Charges\')">Void</button></td>' +
+        '</tr>';
+      });
+    } else { scHistHtml = '<tr><td colspan="5">No standalone service charges found</td></tr>'; }
+    document.getElementById('serviceChargeHistoryBody').innerHTML = scHistHtml;
+
+    var recHtml = '';
+    if(loadedRecords.length > 0) {
+      loadedRecords.forEach(function(r, rIdx) {
+        recHtml += '<div class="transfer-card">' +
+          '<div class="d-flex justify-content-between align-items-start mb-2">' +
+            '<div><div class="transfer-receiver">Receiver: ' + (r.name || '') + '</div><div><span class="transfer-sender">Sender: ' + (r.customer || '') + '</span></div></div>' +
+            '<span class="badge bg-dark" style="font-size: 12.5px;">' + (r.date || '') + '</span>' +
+          '</div>' +
+          '<div class="p-2 mb-2 bg-white bg-opacity-85 rounded-3 text-dark" style="font-size: 13.5px;">🏦 <strong>Bank:</strong> ' + (r.bank||'N/A') + ' | 🔢 <strong>Acc:</strong> ' + (r.account||'N/A') + '</div>' +
+          '<div class="row g-1 text-center bg-white bg-opacity-85 border rounded-3 p-2 mb-2 text-dark" style="font-size: 13.5px;">' +
+            '<div class="col-3"><strong>Sent:</strong><br><span class="text-primary fw-bold">' + (r.aed || 0) + '</span></div>' +
+            '<div class="col-3"><strong>Rate:</strong><br><span>' + (r.inrRate || 0) + '</span></div>' +
+            '<div class="col-3"><strong>Received:</strong><br><span class="text-receive-green">' + (r.totalInr || 0) + '</span></div>' +
+            '<div class="col-3"><strong>Profit:</strong><br><span class="text-orange-profit secret-profit" onclick="toggleSecret(this, \'tx_' + r.row + '\')">' + (r.profit || 0) + '</span></div>' +
+          '</div>' +
+          '<div class="d-flex justify-content-between align-items-center">' +
+            '<span class="opacity-85" style="font-size:12.5px;">TxID: ' + (r.txId||'N/A') + '</span>' +
+            '<div class="d-flex gap-1">' +
+              '<button class="btn btn-outline-primary btn-sm px-2.5 py-1 fw-bold" style="font-size:12.5px; border-radius:8px;" onclick="startEditTransfer(' + rIdx + ')">Edit</button>' +
+              '<button class="btn btn-outline-danger btn-sm px-2.5 py-1 fw-bold" style="font-size:12.5px; border-radius:8px;" onclick="promptDelete(' + r.row + ', \'transfer\', \'Transfers\')">Void</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      });
+    } else { recHtml = '<div class="text-center py-3 opacity-75">No matching transfers found.</div>'; }
+    document.getElementById('recentCardsContainer').innerHTML = recHtml;
+
+    renderDues();
+    renderMonthly();
+    applySavedSecrets();
+  }
+
+  function checkAndSaveRecord() {
+    var senderName = document.getElementById('customerInfo').value.trim();
+    var receiverName = document.getElementById('custName').value.trim();
+    var account = document.getElementById('accNo').value.trim();
+    var bank = document.getElementById('bankName').value.trim();
+    var ifsc = document.getElementById('ifscCode').value.trim();
+    var custAed = parseFloat(document.getElementById('totalAedInput').value) || 0;
+
+    if (!senderName) return alert("⚠️ Customer Name (Sender) is required!");
+    if (!receiverName) return alert("⚠️ Beneficiary Name (Receiver) is required!");
+    if (!account) return alert("⚠️ Account No is required!");
+    if (!bank) return alert("⚠️ Bank / Wallet Name is required!");
+    if (!ifsc) return alert("⚠️ IFSC / Swift Code is required!");
+    if (custAed <= 0) return alert("⚠️ Please enter a valid AED amount to send!");
+
+    var curr = document.getElementById('currencyType').value;
+    var serviceCharge = parseFloat(document.getElementById('serviceChargeInput').value) || 0;
+    var thirdPartyCost = parseFloat(document.getElementById('thirdPartyCostInput').value) || 0;
+    var inr = parseFloat(document.getElementById('totalInr').value) || 0;
+    var myRate = parseFloat(document.getElementById('myRate').value) || 0;
+    var rate = parseFloat(document.getElementById('customerRate').value) || 0;
+    var txId = document.getElementById('txId').value.trim() || 'N/A';
+
+    if (curr !== 'AED' && myRate <= 0) return alert("⚠️ My Rate (Purchase) is required!");
+    var profit = (curr === 'AED') ? (serviceCharge - thirdPartyCost) : ((custAed - (inr / myRate)) + serviceCharge - thirdPartyCost);
+
+    pendingFormToSave = {
+      name: receiverName,
+      account: account,
+      bank: bank + (ifsc && ifsc !== 'N/A' ? ' (' + ifsc + ')' : ''),
+      aed: custAed,
+      inrRate: rate,
+      totalInr: inr,
+      customer: senderName,
+      remarks: document.getElementById('remarks').value,
+      txId: txId,
+      myRate: myRate,
+      profit: profit.toFixed(2),
+      bankSource: document.getElementById('bankSource').value,
+      serviceCharge: serviceCharge,
+      thirdPartyCost: thirdPartyCost,
+      curr: curr,
+      ifsc: ifsc
+    };
+
+    var summaryHtml =
+      '<div><strong>👤 Sender:</strong> ' + senderName + '</div>' +
+      '<div><strong>🤝 Receiver:</strong> ' + receiverName + '</div>' +
+      '<div><strong>🔢 Account No:</strong> ' + account + '</div>' +
+      '<div><strong>🏦 Bank & IFSC:</strong> ' + bank + ' | ' + ifsc + '</div>' +
+      '<hr class="my-2">' +
+      '<div><strong>💸 Amount Sent:</strong> <span class="text-primary fw-bold">' + custAed.toFixed(2) + ' AED</span></div>' +
+      '<div><strong>📈 Exchange Rate:</strong> ' + rate + '</div>' +
+      '<div><strong>💵 Receiver Gets:</strong> <span class="text-success fw-bold">' + inr.toFixed(2) + ' ' + curr + '</span></div>' +
+      '<div><strong>🏷️ Service Charge:</strong> ' + serviceCharge.toFixed(2) + ' AED</div>' +
+      '<div><strong>🆔 TxID:</strong> ' + txId + '</div>';
+
+    document.getElementById('confirmSummaryBody').innerHTML = summaryHtml;
+    confirmTxModalInstance.show();
+  }
+
+  function executeFinalSave() {
+    if (!pendingFormToSave) return;
+    confirmTxModalInstance.hide();
+
+    var form = pendingFormToSave;
+    var editRowNum = parseInt(document.getElementById('editRowIndex').value, 10) || 0;
+
+    google.script.run.withSuccessHandler(function(res) {
+      if (res && res.status === 'error') {
+        alert(res.message);
+      } else {
+        alert(editRowNum > 0 ? "✅ Transaction Updated Successfully!" : "✅ Transaction Saved Successfully!");
+        cancelEditMode();
+        renderDashboard(res.data);
+
+        var receiptText = "⚓ *MARINE EXCHANGE RECEIPT* 🚢\n\n" +
+          "👤 *Sender:* " + form.customer + "\n" +
+          "🤝 *Receiver:* " + form.name + "\n" +
+          "🏦 *Bank/Acc:* " + form.bank + " (" + form.account + ")\n" +
+          "💸 *Amount Sent:* " + form.aed.toFixed(2) + " AED\n" +
+          "📈 *Rate:* " + form.inrRate + "\n" +
+          "💵 *Receiver Got:* " + form.totalInr.toFixed(2) + " " + form.curr + "\n" +
+          "🏷️ *Service Charge:* " + form.serviceCharge.toFixed(2) + " AED\n" +
+          "🆔 *TxID:* " + form.txId + "\n\n" +
+          "Thank you for choosing Marine Exchange! 🙏";
+
+        document.getElementById('whatsappReceiptText').value = receiptText;
+        document.getElementById('sendWhatsappDirectBtn').href = "https://api.whatsapp.com/send?text=" + encodeURIComponent(receiptText);
+        whatsappReceiptModalInstance.show();
+        pendingFormToSave = null;
+      }
+    }).saveTransactionRecord(form, editRowNum);
+  }
+
+  function copyWhatsappText() {
+    var txt = document.getElementById('whatsappReceiptText').value;
+    navigator.clipboard.writeText(txt).then(function() {
+      alert("Receipt text copied to clipboard!");
+    }, function() {
+      alert("Failed to copy!");
+    });
+  }
+</script>
