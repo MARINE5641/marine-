@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>Marine Exchange</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.1/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f5f8; --surface: #ffffff; --line: #e4e7ee;
+      --ink: #0f172a; --text: #0f172a; --muted: #5c6577; --faint: #8b93a5;
+      --pos: #15803d; --neg: #b42318;
+      --r-out: 16px; --pad: 12px; --r-in: 4px;
+      --r-out2: 20px; --pad2: 16px;
+      --card-bg: #ffffff;
+      --sidebar: 232px; --topbar: 56px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0; padding: 0; background-color: var(--bg); background-size: cover; background-position: center; background-attachment: fixed;
+      color: var(--text-color, var(--text));
+      font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Bengali", sans-serif;
+      transition: background-color 200ms ease-out, color 200ms ease-out;
+    }
+    h1 { font-size: 22px; font-weight: 600; margin: 0; }
+    h2 { font-size: 15px; font-weight: 600; margin: 0; }
+    .lucide { width: 18px; height: 18px; stroke-width: 1.75; flex-shrink: 0; vertical-align: -3px; }
+    .btn .lucide { width: 16px; height: 16px; vertical-align: -3px; }
+    .lucide.dot-pos { fill: var(--pos); color: var(--pos); width: 10px; height: 10px; }
+    .lucide.dot-neg { fill: var(--neg); color: var(--neg); width: 10px; height: 10px; }
+
+    #bgVideoLayer { position: fixed; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; pointer-events: none; display: none; }
+    #wallpaperOverlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.2); z-index: -1; pointer-events: none; }
+
+    /* ---------- Bootstrap overrides: one accent, flat surfaces ---------- */
+    .fw-bold, b, strong { font-weight: 600 !important; }
+    .text-primary, .text-dark { color: var(--text) !important; }
+    .text-success, .text-receive-green { color: var(--pos) !important; font-weight: 600; }
+    .text-danger, .text-return-red { color: var(--neg) !important; font-weight: 600; }
+    .text-muted { color: var(--muted) !important; }
+    .text-orange-profit { color: var(--ink) !important; font-weight: 600; }
+    .text-warning-emphasis { color: var(--text) !important; }
+    .rounded-3, .rounded-4 { border-radius: var(--r-in) !important; }
+    .border { border-color: var(--line) !important; }
+    .bg-light { background: var(--bg) !important; }
+    .bg-white { background: #fff !important; }
+    .shadow-sm { box-shadow: none !important; }
+    .backdrop-blur { backdrop-filter: none !important; }
+    .badge.bg-dark, .badge.bg-secondary { background: transparent !important; color: var(--muted) !important; font-weight: 400; padding: 0; font-size: 12.5px; }
+    .table-warning, .table-warning > td { background: transparent !important; }
+
+    .form-label { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+    .form-control, .form-select {
+      border: 1px solid var(--line) !important; border-radius: var(--r-in) !important; background: #fff !important;
+      color: var(--text) !important; font-size: 15px; font-weight: 400; padding: 10px 12px; box-shadow: none;
+      transition: border-color 150ms ease-out;
+    }
+    .form-control:focus, .form-select:focus { border-color: var(--ink) !important; outline: 1px solid var(--ink); outline-offset: 0; box-shadow: none; }
+    .form-control::placeholder { color: var(--faint); font-weight: 400; }
+    .input-group > * { border-radius: var(--r-in) !important; }
+
+    .btn { border-radius: var(--r-in); font-weight: 600; box-shadow: none !important;
+           transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out; }
+    .btn.btn-primary, .btn.btn-success, .btn.btn-info, .btn.btn-dark, .btn.btn-warning, .btn.btn-fintech {
+      background: var(--ink) !important; border: 1px solid var(--ink) !important; color: #fff !important; }
+    .btn.btn-primary:hover, .btn.btn-success:hover, .btn.btn-info:hover, .btn.btn-dark:hover, .btn.btn-warning:hover, .btn.btn-fintech:hover { background: #1e293b !important; }
+    .btn.btn-outline-dark, .btn.btn-outline-secondary, .btn.btn-outline-primary, .btn.btn-secondary {
+      background: #fff !important; border: 1px solid var(--line) !important; color: var(--text) !important; }
+    .btn.btn-outline-dark:hover, .btn.btn-outline-secondary:hover, .btn.btn-outline-primary:hover, .btn.btn-secondary:hover { background: var(--bg) !important; }
+    .btn.btn-danger, .btn.btn-outline-danger { background: #fff !important; border: 1px solid var(--line) !important; color: var(--neg) !important; }
+    .btn.btn-danger:hover, .btn.btn-outline-danger:hover { background: #fdf2f1 !important; }
+    .btn-fintech { padding: 12px; font-size: 16px; width: 100%; }
+
+    .card { border: 1px solid var(--line) !important; border-radius: var(--r-out); box-shadow: none; background: #fff; }
+
+    /* ---------- surfaces ---------- */
+    .surface, .fintech-card {
+      background: var(--card-bg) !important; border: 1px solid var(--line) !important; border-radius: var(--r-out);
+      padding: var(--pad); box-shadow: none; color: var(--text-color, var(--text)) !important; backdrop-filter: none !important;
+    }
+    #quickTransferCard { border-color: var(--line) !important; }
+
+    /* ---------- top bar and navigation ---------- */
+    .topbar { position: sticky; top: 0; z-index: 1030; height: var(--topbar); display: flex; align-items: center; justify-content: space-between;
+              padding: 0 12px; background: #fff; border-bottom: 1px solid var(--line); }
+    .topbar-left, .topbar-right { display: flex; align-items: center; gap: 4px; }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 16px; padding-left: 4px; }
+    .brand .lucide { width: 20px; height: 20px; }
+    .icon-btn { width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border: 0; background: transparent;
+                border-radius: 8px; color: var(--text); transition: background-color 150ms ease-out; }
+    .icon-btn:hover { background: var(--bg); }
+    .sidenav { display: flex; gap: 4px; overflow-x: auto; padding: 8px 12px; background: #fff; border-bottom: 1px solid var(--line);
+               position: sticky; top: var(--topbar); z-index: 1020; scrollbar-width: none; }
+    .sidenav::-webkit-scrollbar { display: none; }
+    .navlink { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 0; background: transparent; border-radius: 8px;
+               color: var(--muted); font-weight: 600; font-size: 14px; white-space: nowrap;
+               transition: background-color 150ms ease-out, color 150ms ease-out; }
+    .navlink:hover { background: var(--bg); color: var(--text); }
+    .navlink.active { background: var(--ink); color: #fff; }
+    .page { padding: 16px 12px 40px; }
+    .page > * { max-width: 1100px; margin-left: auto; margin-right: auto; }
+    .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 24px; }
+    .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .page-foot { color: var(--faint); font-size: 12.5px; margin-top: 24px; text-align: center; }
+
+    @media (min-width: 992px) {
+      .menu-only { display: none !important; }
+      .sidenav { position: fixed; top: var(--topbar); left: 0; bottom: 0; width: var(--sidebar); flex-direction: column; overflow-y: auto;
+                 border-bottom: 0; border-right: 1px solid var(--line); padding: 12px 8px; }
+      .navlink { width: 100%; }
+      .page { margin-left: var(--sidebar); padding: 24px 24px 48px; }
+      .page > * { margin-left: 0; margin-right: 0; }
+    }
+
+    /* ---------- dashboard ---------- */
+    .stats { padding: 0 !important; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--line) !important; overflow: hidden; margin-bottom: 24px; }
+    .stat { background: #fff; padding: var(--pad); }
+    .stat-wide { grid-column: span 2; }
+    .stat-label { font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+    .stat-val { font-size: 18px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .stats-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 0; }
+    @media (min-width: 992px) {
+      .stats { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+      .stat-wide { grid-column: auto; }
+    }
+    .cols { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); grid-template-areas: "cust" "form" "acct"; }
+    .s-cust { grid-area: cust; } .s-form { grid-area: form; } .s-acct { grid-area: acct; }
+    @media (min-width: 992px) {
+      .cols { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); grid-template-areas: "form cust" "form acct"; align-items: start; }
+    }
+    .sec-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+    .sec-head h2 { flex: 1; }
+    .group { margin-bottom: 12px; }
+    .group-div { padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
+    .note { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .profit-line { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; margin-bottom: 12px;
+                   border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-weight: 600; }
+    .form-actions { position: sticky; bottom: 0; background: #fff; padding-top: 12px; border-top: 1px solid var(--line); margin-top: 12px; }
+    .list-surface { padding: 0 !important; overflow: hidden; }
+    .list-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; border: 0; border-bottom: 1px solid var(--line);
+                background: #fff; text-align: left; font-weight: 600; color: var(--text); transition: background-color 150ms ease-out; }
+    .list-row:last-child { border-bottom: 0; }
+    .list-row:hover { background: var(--bg); }
+    .list-row span { flex: 1; }
+    #currencyFlag { display: none; }
+
+    .customer-scroll-container { display: flex; gap: 12px; overflow-x: auto; padding: 4px 0; scrollbar-width: thin; }
+    .customer-scroll-card { min-width: 88px; max-width: 88px; text-align: center; cursor: pointer; flex-shrink: 0; }
+    .customer-scroll-card div { text-shadow: none !important; }
+    .story-ring { width: 64px; height: 64px; border-radius: 50%; padding: 3px; margin: 0 auto 4px; background: var(--line) !important; box-shadow: none !important; display: flex; align-items: center; justify-content: center; }
+    .story-ring.due-ring { background: var(--neg) !important; }
+    .story-ring.adv-ring { background: var(--pos) !important; }
+    .customer-avatar-inner { width: 58px; height: 58px; border-radius: 50%; object-fit: cover; background: #fff; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 20px; color: var(--text); border: 2px solid #fff; }
+
+    /* ---------- login ---------- */
+    #loginScreen { max-width: 400px; margin: 72px auto; background: #fff; border: 1px solid var(--line); border-radius: var(--r-out2); padding: var(--pad2); }
+    #loginScreen .login-brand { text-align: center; margin-bottom: 16px; }
+    #loginScreen .login-brand .lucide { width: 28px; height: 28px; }
+
+    /* ---------- drawer menu ---------- */
+    #menuOffcanvas { --bs-offcanvas-width: min(640px, 100vw); background: var(--bg) !important; border-left: 1px solid var(--line); transition: transform 200ms ease-out; }
+    #menuOffcanvas .offcanvas-header { background: var(--ink) !important; color: #fff !important; padding: 12px 16px; }
+    #menuOffcanvas .offcanvas-title { font-size: 17px; font-weight: 600; }
+    #menuOffcanvas .offcanvas-body { padding: 16px 12px 24px; }
+    #menuCardsListView { background: #fff; border: 1px solid var(--line); border-radius: var(--r-out); overflow: hidden; }
+    .menu-launcher-card { background: transparent !important; border: 0 !important; border-bottom: 1px solid var(--line) !important; border-radius: 0 !important;
+                          margin: 0 !important; padding: 14px var(--pad) !important; box-shadow: none !important; color: var(--text) !important;
+                          cursor: pointer; display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 15px;
+                          transition: background-color 150ms ease-out; }
+    .menu-launcher-card:last-child { border-bottom: 0 !important; }
+    .menu-launcher-card:hover { background: var(--bg) !important; transform: none; }
+    .menu-launcher-card .ml { display: flex; align-items: center; gap: 12px; }
+    .menu-detail-view { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; min-height: 0 !important; }
+    .menu-detail-view .note { margin-bottom: 12px; }
+
+    #customerCardsContainer, #recentCardsContainer, #duesListBody, #monthlyAcctBody { background: #fff; border: 1px solid var(--line); border-radius: var(--r-out); overflow: hidden; }
+    #customerCardsContainer:empty, #recentCardsContainer:empty, #duesListBody:empty, #monthlyAcctBody:empty { display: none; }
+    #customerCardsContainer > *, #recentCardsContainer > *, #duesListBody > *, #monthlyAcctBody > * {
+      background: transparent !important; border: 0 !important; border-bottom: 1px solid var(--line) !important; border-radius: 0 !important;
+      margin: 0 !important; padding: var(--pad) !important; box-shadow: none !important; backdrop-filter: none !important; }
+    #customerCardsContainer > *:last-child, #recentCardsContainer > *:last-child, #duesListBody > *:last-child, #monthlyAcctBody > *:last-child { border-bottom: 0 !important; }
+    .customer-card-vertical, .transfer-card, .acct-card { color: var(--text) !important; }
+    .customer-card-vertical .bg-white, .transfer-card .bg-white, .acct-card .bg-white { background: transparent !important; }
+    .customer-card-vertical .border, .transfer-card .border, .customer-card-vertical .p-2, .transfer-card .p-2 { border: 0 !important; }
+    .transfer-card .p-2, .customer-card-vertical .p-2 { padding-left: 0 !important; padding-right: 0 !important; }
+    .metric-card-box { background: #fff; border: 1px solid var(--line); border-radius: var(--r-out); padding: var(--pad); text-align: center; backdrop-filter: none; box-shadow: none; }
+    #duesListBody .metric-card-box { border: 0 !important; background: transparent !important; padding: 0 !important; }
+    .metric-title { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: none; margin-bottom: 2px; }
+    .metric-val { font-size: 17px; font-weight: 600; }
+    .acct-row { display: flex; justify-content: space-between; align-items: center; padding: 3px 0; font-size: 14px; }
+    .acct-row.acct-total { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; font-weight: 600; }
+    .transfer-receiver, .customer-title-lg { font-size: 15px; font-weight: 600; }
+    .transfer-sender { font-size: 13px; color: var(--muted); background: transparent; padding: 0; }
+    .row-receive-highlight, .row-return-highlight { background: transparent !important; }
+    .color-box { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); cursor: pointer; display: inline-block; }
+
+    /* ---------- modals ---------- */
+    .modal-content { background: #fff !important; border: 1px solid var(--line) !important; border-radius: var(--r-out2) !important; box-shadow: none !important; backdrop-filter: none !important; overflow: hidden; }
+    .modal-header { background: var(--ink) !important; color: #fff !important; padding: 12px var(--pad2); border: 0; }
+    .modal-title { font-size: 16px; font-weight: 600; }
+    .modal-body { padding: var(--pad2); }
+    .modal-footer { padding: 12px var(--pad2); border-top: 1px solid var(--line); background: #fff; }
+    .modal-fullscreen .modal-content { border-radius: 0 !important; background: var(--bg) !important; }
+    .modal.fade .modal-dialog { transition: transform 200ms ease-out; }
+    .fade { transition: opacity 150ms ease-out; }
+    #confirmSummaryBody { background: var(--bg); border-radius: var(--r-in); padding: 8px 12px; line-height: 1.7; font-size: 14.5px; }
+    #pdfActionOverlay { display: none; position: fixed; inset: 0; z-index: 99999; background: rgba(15,23,42,0.55); align-items: flex-start; justify-content: center; padding: 20px 14px; overflow-y: auto; }
+    #pdfActionCard { width: 100%; max-width: 420px; background: #fff; color: var(--text); border: 1px solid var(--line); border-radius: var(--r-out2); overflow: hidden; margin-top: 8px; }
+
+    /* ---------- extra panels (Smart paste, monthly, add-ons) ---------- */
+    body .sp-card { background: transparent !important; border: 0 !important; border-bottom: 1px solid var(--line) !important; border-radius: 0 !important; padding: 8px 0 !important; margin: 0 !important; }
+    body .sp-scanbtn { background: var(--ink) !important; border-radius: var(--r-in) !important; font-weight: 600 !important; }
+    body .sp-use { background: var(--ink) !important; border-radius: var(--r-in) !important; }
+    body .sp-prev { border-radius: var(--r-in) !important; }
+    body .sp-warn, body .sp-err, body .ax-warn { border-radius: var(--r-in) !important; }
+    body .ax-prof { color: var(--ink) !important; }
+    body .ax-card, body #mxOverlay .mx-card { border-radius: var(--r-out) !important; box-shadow: none !important; padding: var(--pad) !important; }
+    body .ax-tag, body #mxOverlay .mx-tag.b { background: var(--bg) !important; color: var(--muted) !important; }
+    body .ax-btn, body #mxOverlay .mx-btn { background: var(--ink) !important; border-radius: var(--r-in) !important; }
+    body .ax-btn.ax-light { background: #fff !important; color: var(--text) !important; border: 1px solid var(--line) !important; }
+    body #axWaBtn { background: var(--ink) !important; color: #fff !important; box-shadow: none !important; border: 0 !important; opacity: 1 !important; }
+    body #axBanner { border-radius: var(--r-out) !important; box-shadow: none !important; }
+    body .sp-chip { background: var(--bg) !important; color: var(--text) !important; border-radius: var(--r-in) !important; }
+    body .sp-chip.sp-miss { color: var(--neg) !important; }
+    body .sp-flash { box-shadow: none !important; outline: 2px solid var(--ink); }
+  </style>
+</head>
+<body>
+
+<video id="bgVideoLayer" autoplay loop muted playsinline></video>
+<div id="wallpaperOverlay"></div>
+
+<div id="pdfActionOverlay">
+  <div id="pdfActionCard">
+    <div class="d-flex justify-content-between align-items-center px-3 py-3 bg-dark text-white">
+      <div class="fw-bold">PDF ready</div>
+      <button type="button" class="btn btn-sm btn-outline-light" onclick="closePdfActionOverlay()" aria-label="Close"><i data-lucide="x"></i></button>
+    </div>
+    <div class="p-3">
+      <div class="text-muted mb-3" id="pdfFileNameLabel" style="font-size: 13.5px;">Choose how to send or open the PDF:</div>
+      <input type="hidden" id="generatedPdfUrl">
+      <div class="d-grid gap-2">
+        <a id="whatsappShareBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-success py-2"><i data-lucide="message-circle"></i> Share via WhatsApp</a>
+        <a id="downloadPdfDirectBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary py-2"><i data-lucide="download"></i> Download PDF</a>
+        <button type="button" class="btn btn-outline-dark py-2" onclick="copyPdfLink()"><i data-lucide="clipboard-list"></i> Copy PDF link</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="loginScreen">
+  <div class="login-brand">
+    <i data-lucide="anchor"></i>
+    <h1 style="margin-top:8px;">Marine Exchange</h1>
+    <div class="sub">Admin portal</div>
+  </div>
+  <div id="lockWarning" class="alert alert-danger py-1 text-center" style="display:none; font-size: 13px;">Too many failed attempts. Locked for 10 minutes.</div>
+  <div class="group"><label class="form-label" for="loginUser">Username</label><input type="text" id="loginUser" class="form-control" placeholder="Enter username" autocomplete="username"></div>
+  <div class="group"><label class="form-label" for="loginPass">Password</label><input type="password" id="loginPass" class="form-control" placeholder="Enter password" autocomplete="current-password"></div>
+  <button id="loginBtn" class="btn btn-fintech" onclick="attemptLogin()">Log in</button>
+</div>
+
+<div id="mainAppContainer" style="display:none;">
+
+  <header class="topbar">
+    <div class="topbar-left">
+      <button type="button" class="icon-btn menu-only" onclick="openMainMenuOffcanvas()" aria-label="Open menu"><i data-lucide="menu"></i></button>
+      <div class="brand"><i data-lucide="anchor"></i><span>Marine Exchange</span></div>
+    </div>
+    <div class="topbar-right">
+      <button type="button" class="icon-btn" onclick="openSearch()" aria-label="Search transfers"><i data-lucide="search"></i></button>
+      <button type="button" class="icon-btn" onclick="navLogout()" aria-label="Log out"><i data-lucide="log-out"></i></button>
+    </div>
+  </header>
+
+  <nav class="sidenav" id="mainNav" aria-label="Main">
+    <button type="button" class="navlink active" data-nav="dash" onclick="navTo('dash')"><i data-lucide="layout-dashboard"></i><span>Dashboard</span></button>
+    <button type="button" class="navlink" data-nav="customers" onclick="navTo('customers')"><i data-lucide="users"></i><span>Customers</span></button>
+    <button type="button" class="navlink" data-nav="transfers" onclick="navTo('transfers')"><i data-lucide="arrow-left-right"></i><span>Transfers</span></button>
+    <button type="button" class="navlink" data-nav="cash" onclick="navTo('cash')"><i data-lucide="banknote"></i><span>Cash</span></button>
+    <button type="button" class="navlink" data-nav="reports" onclick="navTo('reports')"><i data-lucide="bar-chart-3"></i><span>Reports</span></button>
+    <button type="button" class="navlink" data-nav="rates" onclick="navTo('rates')"><i data-lucide="globe"></i><span>Rates</span></button>
+    <button type="button" class="navlink" data-nav="more" onclick="navTo('more')"><i data-lucide="menu"></i><span>More</span></button>
+  </nav>
+
+  <main class="page">
+    <div class="page-head">
+      <div>
+        <h1>Dashboard</h1>
+        <div class="sub" id="currentActiveMonthLabel">Current month</div>
+      </div>
+      <button type="button" class="btn btn-outline-dark btn-sm" onclick="goPage('secArchive', 'Archive and month filter')"><i data-lucide="calendar"></i> Change month</button>
+    </div>
+
+    <section class="surface stats" aria-label="Summary">
+      <div class="stat stat-wide"><div class="stat-label">Cash in hand</div><div class="stat-val" id="cashInHandDisplay" onclick="toggleSecret(this, 'cashInHand')">0.00 AED</div></div>
+      <div class="stat"><div class="stat-label">Received this month</div><div class="stat-val text-receive-green" id="monthlyReceivedDisplay">0.00</div></div>
+      <div class="stat"><div class="stat-label">Sent this month</div><div class="stat-val" id="monthlySentDisplay">0.00</div></div>
+      <div class="stat"><div class="stat-label">Profit this month</div><div class="stat-val text-orange-profit" id="monthlyProfitDisplay" onclick="toggleSecret(this, 'monthlyProfit')">0.00</div></div>
+      <div class="stat"><div class="stat-label">Service charges</div><div class="stat-val" id="serviceChargeTotalDisplay" onclick="toggleSecret(this, 'serviceChargeTotal')">0.00 AED</div></div>
+    </section>
+
+    <div class="cols">
+      <section class="surface s-cust">
+        <div class="sec-head"><i data-lucide="users"></i><h2>Customer wallets</h2></div>
+        <div class="customer-scroll-container" id="horizontalCustomerScroll"></div>
+      </section>
+
+      <section class="surface s-form" id="quickTransferCard">
+        <div class="sec-head">
+          <i data-lucide="send"></i><h2 id="transferFormHeading">International transfer</h2>
+          <button type="button" id="cancelEditBtn" class="btn btn-outline-danger btn-sm" style="display:none;" onclick="cancelEditMode()">Cancel edit</button>
+        </div>
+
+        <div class="group group-div" id="smartPasteWrap">
+          <label class="form-label" for="smartPasteInput">Smart paste</label>
+          <textarea id="smartPasteInput" class="form-control" rows="3" placeholder="Paste beneficiary details here..." oninput="parseSmartDetails()"></textarea>
+        </div>
+
+        <form id="transForm" onsubmit="return false;">
+          <input type="hidden" id="editRowIndex" value="0">
+
+          <div class="group">
+            <label class="form-label" for="customerInfo">Customer (sender) <span class="text-danger">*</span></label>
+            <input type="text" id="customerInfo" class="form-control" list="customerDatalist" placeholder="Select or type customer name" required>
+            <datalist id="customerDatalist"></datalist>
+          </div>
+          <div class="group">
+            <label class="form-label" for="custName">Beneficiary (receiver) <span class="text-danger">*</span></label>
+            <input type="text" id="custName" class="form-control" placeholder="Beneficiary name" required>
+          </div>
+          <div class="row g-2 group">
+            <div class="col-12 col-sm-4"><label class="form-label" for="accNo">Account no <span class="text-danger">*</span></label><input type="text" id="accNo" class="form-control" required></div>
+            <div class="col-12 col-sm-4"><label class="form-label" for="bankName">Bank / wallet <span class="text-danger">*</span></label><input type="text" id="bankName" class="form-control" required></div>
+            <div class="col-12 col-sm-4"><label class="form-label" for="ifscCode">IFSC / code <span class="text-danger">*</span></label><input type="text" id="ifscCode" class="form-control" required></div>
+          </div>
+
+          <div class="row g-2 group">
+            <div class="col-12 col-sm-6">
+              <label class="form-label" for="totalAedInput">You send (AED)</label>
+              <input type="number" step="any" id="totalAedInput" class="form-control" placeholder="0.00" oninput="onAedInputChanged()">
+            </div>
+            <div class="col-12 col-sm-6">
+              <label class="form-label" for="totalInr">They receive <span id="currencyFlag"></span></label>
+              <div class="input-group">
+                <input type="number" step="any" id="totalInr" class="form-control" placeholder="0.00" oninput="onReceiverInputChanged()">
+                <select id="currencyType" class="form-select" style="max-width: 96px;" onchange="onCurrencyChange()">
+                  <option value="INR" selected>INR</option>
+                  <option value="BDT">BDT</option>
+                  <option value="PKR">PKR</option>
+                  <option value="AED">AED</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="group" id="rateBoxWrapper">
+            <div class="row g-2">
+              <div class="col-6"><label class="form-label" id="custRateLabel" for="customerRate">Customer rate</label><input type="number" step="any" id="customerRate" class="form-control" oninput="onRateInputChanged()"></div>
+              <div class="col-6"><label class="form-label" id="myRateLabel" for="myRate">My rate (purchase)</label><input type="number" step="any" id="myRate" class="form-control" oninput="onRateInputChanged()"></div>
+            </div>
+            <div class="note">Customer total: <strong><span id="customerAedDisplay">0.00</span> AED</strong></div>
+          </div>
+
+          <div class="row g-2 group">
+            <div class="col-6"><label class="form-label" for="serviceChargeInput">Service charge (AED)</label><input type="number" step="any" id="serviceChargeInput" class="form-control" placeholder="0.00" value="0" oninput="recalculateAll()"></div>
+            <div class="col-6"><label class="form-label" for="thirdPartyCostInput">Third-party cost (AED)</label><input type="number" step="any" id="thirdPartyCostInput" class="form-control" placeholder="0.00" value="0" oninput="recalculateAll()"></div>
+          </div>
+
+          <div class="profit-line"><span>Net profit</span><span id="profitDisplay" class="text-orange-profit" onclick="toggleSecret(this, 'netProfit')">0.00 AED</span></div>
+
+          <div class="group"><label class="form-label" for="txId">Transaction ID</label><input type="text" id="txId" class="form-control"></div>
+          <div class="group"><label class="form-label" for="bankSource">Payment source / bank</label><input type="text" id="bankSource" class="form-control" placeholder="e.g. bank or cash"></div>
+          <div class="group"><label class="form-label" for="remarks">Remarks</label><textarea id="remarks" class="form-control" rows="2" placeholder="e.g. today's rate"></textarea></div>
+
+          <div class="form-actions"><button type="button" id="saveBtn" class="btn btn-fintech" onclick="checkAndSaveRecord()">Send money</button></div>
+        </form>
+      </section>
+
+      <section class="surface list-surface s-acct">
+        <button type="button" class="list-row" onclick="openRateModal()"><i data-lucide="globe"></i><span>Manage public rates</span><i data-lucide="chevron-right"></i></button>
+        <button type="button" class="list-row" onclick="openPasswordModal()"><i data-lucide="lock"></i><span>Change password</span><i data-lucide="chevron-right"></i></button>
+        <button type="button" class="list-row" onclick="goPage('secArchive', 'Archive and month filter')"><i data-lucide="calendar"></i><span>Archive and month filter</span><i data-lucide="chevron-right"></i></button>
+        <button type="button" class="list-row" onclick="navLogout()"><i data-lucide="log-out"></i><span>Log out</span><i data-lucide="chevron-right"></i></button>
+      </section>
+    </div>
+
+    <div class="page-foot">Marine Exchange. Your data stays in your Google Sheet.</div>
+  </main>
+</div>
+
+<!-- ============ modals ============ -->
+<div class="modal fade" id="confirmTransactionModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+    <div class="modal-header"><h6 class="modal-title">Confirm transfer</h6><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button></div>
+    <div class="modal-body">
+      <p class="text-muted" style="font-size: 14px; margin-bottom: 8px;">Please check every detail before saving.</p>
+      <div id="confirmSummaryBody" style="margin-bottom: 12px;"></div>
+      <div class="d-flex gap-2">
+        <button type="button" class="btn btn-outline-dark w-50 py-2" data-bs-dismiss="modal"><i data-lucide="pencil"></i> Edit</button>
+        <button type="button" class="btn btn-success w-50 py-2" onclick="executeFinalSave()"><i data-lucide="check"></i> Confirm and save</button>
+      </div>
+    </div>
+  </div></div>
+</div>
+
+<div class="modal fade" id="whatsappReceiptModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+    <div class="modal-header"><h6 class="modal-title">Send WhatsApp receipt</h6><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button></div>
+    <div class="modal-body">
+      <p class="text-muted" style="font-size: 14px; margin-bottom: 8px;">Saved. Send the receipt to the customer:</p>
+      <textarea id="whatsappReceiptText" class="form-control" rows="6" style="margin-bottom: 12px;"></textarea>
+      <div class="d-grid gap-2">
+        <a id="sendWhatsappDirectBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-success py-2"><i data-lucide="send"></i> Open WhatsApp and send</a>
+        <button type="button" class="btn btn-outline-dark py-2" onclick="copyWhatsappText()"><i data-lucide="clipboard-list"></i> Copy receipt text</button>
+      </div>
+    </div>
+  </div></div>
+</div>
+
+<div class="modal fade" id="rateManagerModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-fullscreen"><div class="modal-content">
+    <div class="modal-header">
+      <h6 class="modal-title">Update public rates</h6>
+      <div class="d-flex align-items-center gap-2">
+        <button type="button" class="btn btn-outline-dark btn-sm" onclick="saveRateChanges()"><i data-lucide="save"></i> Save</button>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+    </div>
+    <div class="modal-body" style="overflow-y: auto;"><div id="rateInputsContainer" class="container" style="max-width: 600px;">Loading rates...</div></div>
+  </div></div>
+</div>
+
+<div class="modal fade" id="statementFilterModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content">
+    <div class="modal-header"><h6 class="modal-title">Statement period</h6><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button></div>
+    <div class="modal-body">
+      <input type="hidden" id="statementCustName">
+      <div class="group">
+        <label class="form-label" for="statementTypeSelect">Period</label>
+        <select id="statementTypeSelect" class="form-select" onchange="toggleDateInput()">
+          <option value="all">All time</option><option value="specific">Specific date</option><option value="range">Date range</option>
+        </select>
+      </div>
+      <div class="group" id="dateInputWrapper" style="display: none;"><label class="form-label" for="targetStatementDate">Date</label><input type="date" id="targetStatementDate" class="form-control"></div>
+      <div id="dateRangeInputWrapper" style="display: none;">
+        <div class="group"><label class="form-label" for="targetFromDate">From</label><input type="date" id="targetFromDate" class="form-control"></div>
+        <div class="group"><label class="form-label" for="targetToDate">To</label><input type="date" id="targetToDate" class="form-control"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-outline-dark btn-sm" data-bs-dismiss="modal">Cancel</button>
+      <button type="button" class="btn btn-dark btn-sm" onclick="generateFilteredStatementPdf()">Create PDF</button>
+    </div>
+  </div></div>
+</div>
+
+<div class="modal fade" id="deleteVerifyModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content">
+    <div class="modal-header"><h6 class="modal-title">Password required</h6><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button></div>
+    <div class="modal-body">
+      <input type="hidden" id="delTargetRow"><input type="hidden" id="delTargetType"><input type="hidden" id="delTargetSheet">
+      <p class="text-muted" style="font-size: 13.5px; margin-bottom: 8px;">Enter your admin password to void this entry. It stays in the sheet marked VOID but is removed from all totals.</p>
+      <input type="password" id="verifyDeletePass" class="form-control" placeholder="Admin password">
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-outline-dark btn-sm" data-bs-dismiss="modal">Cancel</button>
+      <button type="button" class="btn btn-danger btn-sm" onclick="confirmAndDelete()">Confirm void</button>
+    </div>
+  </div></div>
+</div>
+
+<div class="modal fade" id="changePasswordModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+    <div class="modal-header"><h6 class="modal-title">Change admin login</h6><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button></div>
+    <div class="modal-body">
+      <div class="group"><label class="form-label" for="oldPassInput">Current password</label><input type="password" id="oldPassInput" class="form-control"></div>
+      <div class="group"><label class="form-label" for="newUserInput">New username</label><input type="text" id="newUserInput" class="form-control"></div>
+      <div class="group"><label class="form-label" for="newPassInput">New password (6+ characters)</label><input type="password" id="newPassInput" class="form-control"></div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-outline-dark btn-sm" data-bs-dismiss="modal">Close</button>
+      <button type="button" class="btn btn-dark btn-sm" onclick="saveNewCredentials()">Update</button>
+    </div>
+  </div></div>
+</div>
+
+<div class="modal fade" id="customerWalletModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+    <div class="modal-header"><h6 class="modal-title" id="modalCustomerTitle">Customer wallet</h6><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button></div>
+    <div class="modal-body">
+      <input type="hidden" id="modalOldCustName">
+      <div id="modalCustomerDetailsBox" class="text-center group-div" style="font-size: 14.5px;"></div>
+      <div class="row g-2 group">
+        <div class="col-6"><button type="button" class="btn btn-primary w-100 py-2" id="modalSendMoneyBtn"><i data-lucide="send"></i> Send money</button></div>
+        <div class="col-6"><button type="button" class="btn btn-outline-dark w-100 py-2" id="modalStatementBtn"><i data-lucide="file-text"></i> Statement</button></div>
+      </div>
+      <div class="group"><label class="form-label" for="modalNewCustName">Customer name</label><input type="text" id="modalNewCustName" class="form-control"></div>
+      <div class="group"><label class="form-label" for="modalCustomerFilePicker">Customer photo</label><input type="file" id="modalCustomerFilePicker" class="form-control" accept="image/*" onchange="previewCustomerPhotoFromFile(event)"><input type="hidden" id="modalCustomerPhotoUrl"></div>
+      <div class="note" style="margin-bottom: 4px;">Add or return cash</div>
+      <input type="number" step="any" id="modalAddCashInput" class="form-control" style="margin-bottom: 8px;" placeholder="Amount in AED (minus for return)">
+      <input type="text" id="modalAddCashRemarks" class="form-control" placeholder="Reason or note">
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-outline-dark btn-sm" data-bs-dismiss="modal">Close</button>
+      <button type="button" class="btn btn-dark btn-sm" onclick="saveCustomerWalletModal()">Update wallet</button>
+    </div>
+  </div></div>
+</div>
+
+<!-- ============ menu drawer ============ -->
+<div class="offcanvas offcanvas-end" tabindex="-1" id="menuOffcanvas" aria-labelledby="menuOffcanvasLabel">
+  <div class="offcanvas-header">
+    <div class="d-flex align-items-center gap-2">
+      <button id="menuBackBtn" class="btn btn-outline-light btn-sm" style="display:none;" onclick="backToMenuCards()"><i data-lucide="arrow-left"></i> Back</button>
+      <h5 class="offcanvas-title mb-0" id="menuOffcanvasLabel">Menu</h5>
+    </div>
+    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+  </div>
+
+  <div class="offcanvas-body">
+    <div id="menuCardsListView">
+      <div class="menu-launcher-card" onclick="openMenuSection('secOverall', 'Overall total summary')"><span class="ml"><i data-lucide="trending-up"></i>Overall total summary</span><i data-lucide="chevron-right"></i></div>
+      <div class="menu-launcher-card" onclick="openMenuSection('secDues', 'Dues and advance list')"><span class="ml"><i data-lucide="pin"></i>Dues and advance list</span><i data-lucide="chevron-right"></i></div>
+      <div class="menu-launcher-card" onclick="openMenuSection('secMonthly', 'Monthly customer account')"><span class="ml"><i data-lucide="bar-chart-3"></i>Monthly customer account</span><i data-lucide="chevron-right"></i></div>
+      <div class="menu-launcher-card" onclick="openMenuSection('secArchive', 'Archive and month filter')"><span class="ml"><i data-lucide="calendar"></i>Archive and month filter</span><i data-lucide="chevron-right"></i></div>
+      <div class="menu-launcher-card" onclick="openMenuSection('secCash', 'Add or return cash')"><span class="ml"><i data-lucide="banknote"></i>Add or return cash</span><i data-lucide="chevron-right"></i></div>
+      <div class="menu-launcher-card" onclick="openMenuSection('secServiceCharge', 'Dedicated service charge')"><span class="ml"><i data-lucide="tag"></i>Dedicated service charge</span><i data-lucide="chevron-right"></i></div>
+      <div class="menu-launcher-card" onclick="openMenuSection('secCustomSlip', 'Custom slip PDF')"><span class="ml"><i data-lucide="receipt"></i>Custom slip PDF</span><i data-lucide="chevron-right"></i></div>
+      <div class="menu-launcher-card" onclick="openMenuSection('secWallets', 'Beneficiaries and wallets')"><span class="ml"><i data-lucide="users"></i>Beneficiaries and wallets</span><i data-lucide="chevron-right"></i></div>
+      <div class="menu-launcher-card" onclick="openMenuSection('secCashHistory', 'Cash received and returned')"><span class="ml"><i data-lucide="clipboard-list"></i>Cash received and returned</span><i data-lucide="chevron-right"></i></div>
+      <div class="menu-launcher-card" onclick="openMenuSection('secScHistory', 'Service charges history')"><span class="ml"><i data-lucide="tag"></i>Service charges history</span><i data-lucide="chevron-right"></i></div>
+      <div class="menu-launcher-card" onclick="openMenuSection('secTransfers', 'Recent transfers')"><span class="ml"><i data-lucide="send"></i>Recent transfers</span><i data-lucide="chevron-right"></i></div>
+      <div class="menu-launcher-card" onclick="openMenuSection('secColorPalette', 'Colour and shade')"><span class="ml"><i data-lucide="palette"></i>Colour and shade</span><i data-lucide="chevron-right"></i></div>
+      <div class="menu-launcher-card" onclick="openMenuSection('secWallpaper', 'Image and video wallpaper')"><span class="ml"><i data-lucide="image"></i>Image and video wallpaper</span><i data-lucide="chevron-right"></i></div>
+    </div>
+
+    <div id="menuSingleSectionView" style="display: none;">
+
+      <div id="secOverall" class="menu-section-content menu-detail-view" style="display:none;">
+        <div class="surface stats stats-3">
+          <div class="stat"><div class="stat-label">Total received</div><div class="stat-val text-receive-green" id="overallReceivedDisplay">0.00</div></div>
+          <div class="stat"><div class="stat-label">Total sent</div><div class="stat-val" id="overallSentDisplay">0.00</div></div>
+          <div class="stat"><div class="stat-label">Total profit</div><div class="stat-val text-orange-profit" id="overallProfitDisplay" onclick="toggleSecret(this, 'overallProfit')">0.00</div></div>
+        </div>
+      </div>
+
+      <div id="secDues" class="menu-section-content menu-detail-view" style="display:none;">
+        <div class="note">All-time balance of every customer. The biggest due comes first.</div>
+        <div id="duesListBody"></div>
+      </div>
+
+      <div id="secMonthly" class="menu-section-content menu-detail-view" style="display:none;">
+        <div class="note">Each month's closing balance carries forward as the next month's opening balance.</div>
+        <div class="row g-2 group">
+          <div class="col-7">
+            <select id="monthlyAcctMonth" class="form-select" onchange="renderMonthly()">
+              <option value="01">January</option><option value="02">February</option><option value="03">March</option>
+              <option value="04">April</option><option value="05">May</option><option value="06">June</option>
+              <option value="07">July</option><option value="08">August</option><option value="09">September</option>
+              <option value="10">October</option><option value="11">November</option><option value="12">December</option>
+            </select>
+          </div>
+          <div class="col-5">
+            <select id="monthlyAcctYear" class="form-select" onchange="renderMonthly()">
+              <option value="2025">2025</option><option value="2026" selected>2026</option><option value="2027">2027</option>
+            </select>
+          </div>
+        </div>
+        <div id="monthlyAcctBody"></div>
+      </div>
+
+      <div id="secArchive" class="menu-section-content menu-detail-view" style="display:none;">
+        <div class="surface">
+          <div class="row g-2 group">
+            <div class="col-7">
+              <select id="filterMonth" class="form-select">
+                <option value="all">All months</option>
+                <option value="01">January</option><option value="02">February</option><option value="03">March</option>
+                <option value="04">April</option><option value="05">May</option><option value="06">June</option>
+                <option value="07">July</option><option value="08">August</option><option value="09">September</option>
+                <option value="10">October</option><option value="11">November</option><option value="12">December</option>
+              </select>
+            </div>
+            <div class="col-5">
+              <select id="filterYear" class="form-select">
+                <option value="2025">2025</option><option value="2026" selected>2026</option><option value="2027">2027</option>
+              </select>
+            </div>
+          </div>
+          <div class="d-flex gap-2">
+            <button class="btn btn-primary w-100 py-2" onclick="applyArchiveFilter()">Apply filter</button>
+            <button class="btn btn-outline-dark px-4" onclick="resetArchiveFilter()">Reset</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="secCash" class="menu-section-content menu-detail-view" style="display:none;">
+        <div class="surface">
+          <div class="note">Use a minus sign (-) for a return.</div>
+          <div class="group"><input type="text" id="cashCustName" class="form-control" list="customerDatalist" placeholder="Customer name"></div>
+          <div class="group"><input type="number" step="any" id="cashAmountInput" class="form-control" placeholder="Amount (minus for return)"></div>
+          <div class="group"><input type="text" id="cashRemarksInput" class="form-control" placeholder="Reason or note"></div>
+          <button class="btn btn-success w-100 py-2" onclick="submitCustomerCash()">Add cash</button>
+        </div>
+      </div>
+
+      <div id="secServiceCharge" class="menu-section-content menu-detail-view" style="display:none;">
+        <div class="surface">
+          <div class="note">Add a standalone service fee or travel charge.</div>
+          <div class="group"><input type="text" id="scCustName" class="form-control" list="customerDatalist" placeholder="Customer name"></div>
+          <div class="group"><input type="number" step="any" id="scAmountInput" class="form-control" placeholder="Amount (AED)"></div>
+          <div class="group"><input type="text" id="scReasonInput" class="form-control" placeholder="Reason (e.g. 100 km travel charge)"></div>
+          <button class="btn btn-warning w-100 py-2" onclick="submitStandaloneServiceCharge()">Save fee</button>
+        </div>
+      </div>
+
+      <div id="secCustomSlip" class="menu-section-content menu-detail-view" style="display:none;">
+        <div class="surface">
+          <div class="row g-2 group">
+            <div class="col-6"><label class="form-label" for="customSlipDate">Date</label><input type="text" id="customSlipDate" class="form-control" value="21/11/2026"></div>
+            <div class="col-6"><label class="form-label" for="customSlipAmount">Amount</label><input type="text" id="customSlipAmount" class="form-control" value="50,000.00"></div>
+          </div>
+          <div class="group"><label class="form-label" for="customSlipDesc">Description</label><input type="text" id="customSlipDesc" class="form-control" value="NEFT-SHARJAH MKG"></div>
+          <div class="group"><label class="form-label" for="customSlipTxId">Transaction ID</label><input type="text" id="customSlipTxId" class="form-control" value="FCM-261121QAWVFB"></div>
+          <button class="btn btn-success w-100 py-2" onclick="generateCustomSlipPdf()"><i data-lucide="download"></i> Create slip PDF</button>
+        </div>
+      </div>
+
+      <div id="secWallets" class="menu-section-content menu-detail-view" style="display:none;">
+        <div class="d-flex justify-content-end group"><button type="button" class="btn btn-outline-dark btn-sm" onclick="loadDashboard()"><i data-lucide="refresh-cw"></i> Refresh</button></div>
+        <div id="customerCardsContainer"><div class="text-muted text-center p-3">Loading customer wallets...</div></div>
+      </div>
+
+      <div id="secCashHistory" class="menu-section-content menu-detail-view" style="display:none;">
+        <div class="table-responsive">
+          <table class="table table-sm text-center align-middle mb-0 bg-white" style="font-size: 13.5px;">
+            <thead class="bg-light"><tr><th>Date</th><th>Customer</th><th>Amount</th><th>Reason</th><th></th></tr></thead>
+            <tbody id="balanceHistoryBody"><tr><td colspan="5">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="secScHistory" class="menu-section-content menu-detail-view" style="display:none;">
+        <div class="table-responsive">
+          <table class="table table-sm text-center align-middle mb-0 bg-white" style="font-size: 13.5px;">
+            <thead class="bg-light"><tr><th>Date</th><th>Customer</th><th>Amount</th><th>Reason</th><th></th></tr></thead>
+            <tbody id="serviceChargeHistoryBody"><tr><td colspan="5">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="secTransfers" class="menu-section-content menu-detail-view" style="display:none;">
+        <div class="group"><input type="text" id="searchInput" class="form-control" placeholder="Search customer, beneficiary, bank or TxID" oninput="loadDashboard()"></div>
+        <div id="recentCardsContainer"><div class="text-muted text-center p-3">Loading recent transfers...</div></div>
+      </div>
+
+      <div id="secColorPalette" class="menu-section-content menu-detail-view" style="display:none;">
+        <div class="surface">
+          <div class="note">Pick a text colour, then adjust the shade.</div>
+          <div id="customColorPalette" class="d-flex flex-wrap gap-2 group">
+            <div class="color-box" data-color="#ffffff" style="background:#ffffff;" title="White"></div>
+            <div class="color-box" data-color="#000000" style="background:#000000;" title="Black"></div>
+            <div class="color-box" data-color="#38bdf8" style="background:#38bdf8;" title="Sky blue"></div>
+            <div class="color-box" data-color="#2563eb" style="background:#2563eb;" title="Royal blue"></div>
+            <div class="color-box" data-color="#ef4444" style="background:#ef4444;" title="Red"></div>
+            <div class="color-box" data-color="#22c55e" style="background:#22c55e;" title="Green"></div>
+            <div class="color-box" data-color="#eab308" style="background:#eab308;" title="Yellow"></div>
+            <div class="color-box" data-color="#f97316" style="background:#f97316;" title="Orange"></div>
+            <div class="color-box" data-color="#a855f7" style="background:#a855f7;" title="Purple"></div>
+            <div class="color-box" data-color="#ec4899" style="background:#ec4899;" title="Pink"></div>
+            <div class="color-box" data-color="#14b8a6" style="background:#14b8a6;" title="Teal"></div>
+            <div class="color-box" data-color="#facc15" style="background:#facc15;" title="Gold"></div>
+          </div>
+          <label class="form-label" for="colorShadeSlider">Shade: <span id="shadeVal">100</span>%</label>
+          <input type="range" id="colorShadeSlider" class="form-range" min="50" max="150" value="100" oninput="updateCustomColorShade()">
+        </div>
+      </div>
+
+      <div id="secWallpaper" class="menu-section-content menu-detail-view" style="display:none;">
+        <div class="surface">
+          <div class="group group-div">
+            <div class="form-label">Video background</div>
+            <input type="file" id="bgVideoFilePicker" class="form-control" style="margin-bottom: 8px;" accept="video/*" onchange="previewBgVideoFromFile(event)">
+            <input type="text" id="bgVideoUrlInput" class="form-control" placeholder="Or paste a video link (.mp4)">
+          </div>
+          <div class="group group-div">
+            <div class="form-label">Image wallpaper</div>
+            <input type="file" id="bgImageFilePicker" class="form-control" style="margin-bottom: 8px;" accept="image/*" onchange="previewBgFromFile(event)">
+            <input type="text" id="bgImageUrlInput" class="form-control" placeholder="Or paste an image link">
+          </div>
+          <div class="group"><label class="form-label" for="bgDarknessSlider">Dimmer: <span id="darknessVal">20</span>%</label><input type="range" id="bgDarknessSlider" class="form-range" min="0" max="80" value="20" oninput="updateWallpaperAdjustments()"></div>
+          <div class="group"><label class="form-label" for="bgBlurSlider">Blur: <span id="blurVal">0</span>px</label><input type="range" id="bgBlurSlider" class="form-range" min="0" max="20" value="0" oninput="updateWallpaperAdjustments()"></div>
+          <div class="d-flex gap-2">
+            <button class="btn btn-dark w-50 py-2" onclick="applyCustomBackground()">Apply</button>
+            <button class="btn btn-outline-danger w-50 py-2" onclick="resetCustomBackground()">Reset</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script src="config.js"></script>
+
+<script>
+  var viewMode = 'admin';
+
+  // ===== Connection to the engine (replaces Google's google.script.run) =====
+  (function () {
+    var TOKEN_KEY = 'mx_token';
+
+    function post(fn, args) {
+      return fetch(ENGINE_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ fn: fn, args: args || [], token: sessionStorage.getItem(TOKEN_KEY) || '' })
+      }).then(function (r) { return r.text(); }).then(function (t) {
+        try { return JSON.parse(t); } catch (e) { throw new Error('The engine did not answer correctly.'); }
+      });
+    }
+
+    function runner(ok, fail) {
+      return new Proxy({}, {
+        get: function (target, name) {
+          if (typeof name !== 'string' || name === 'then') return undefined;
+          if (name === 'withSuccessHandler') return function (f) { return runner(f, fail); };
+          if (name === 'withFailureHandler') return function (f) { return runner(ok, f); };
+          if (name === 'withUserObject') return function () { return runner(ok, fail); };
+          return function () {
+            var args = Array.prototype.slice.call(arguments);
+            function failWith(msg) {
+              if (fail) { try { fail({ message: msg }); } catch (e2) { console.error(e2); } }
+              else alert('Error: ' + msg);
+            }
+            post(name, args).then(function (r) {
+              if (!r.ok) {
+                if (r.error === 'AUTH') {
+                  sessionStorage.removeItem(TOKEN_KEY);
+                  sessionStorage.removeItem('isAdminLoggedIn');
+                  alert('Your session has ended. Please log in again.');
+                  location.reload();
+                  return;
+                }
+                failWith(r.error || 'Error');
+                return;
+              }
+              if (name === 'verifyLogin' && r.token) sessionStorage.setItem(TOKEN_KEY, r.token);
+              if (ok) { try { ok(r.result); } catch (e3) { console.error(e3); } }
+            }, function (e) {
+              failWith((e && e.message) ? e.message : String(e));
+            });
+          };
+        }
+      });
+    }
+
+    window.google = { script: { run: runner(null, null) } };
+  })();
+
+  // ===== Navigation (top bar, side bar, drawer) =====
+  function setActiveNav(k) {
+    var items = document.querySelectorAll('#mainNav .navlink');
+    for (var i = 0; i < items.length; i++) items[i].classList.toggle('active', items[i].getAttribute('data-nav') === k);
+  }
+  function goPage(id, title) {
+    try { openMainMenuOffcanvas(); openMenuSection(id, title); } catch (e) { console.error(e); }
+  }
+  function navTo(k) {
+    var pages = {
+      customers: ['secWallets', 'Beneficiaries and wallets'],
+      transfers: ['secTransfers', 'Recent transfers'],
+      cash: ['secCash', 'Add or return cash'],
+      reports: ['secProfit', 'Monthly profit']
+    };
+    setActiveNav(k);
+    if (k === 'dash') {
+      try { if (menuOffcanvasInstance) menuOffcanvasInstance.hide(); } catch (e) {}
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (k === 'rates') { try { openRateModal(); } catch (e) {} return; }
+    if (k === 'more') { try { openMainMenuOffcanvas(); } catch (e) {} return; }
+    if (pages[k]) goPage(pages[k][0], pages[k][1]);
+  }
+  function openSearch() {
+    navTo('transfers');
+    setTimeout(function () { var s = document.getElementById('searchInput'); if (s) s.focus(); }, 300);
+  }
+  function navLogout() {
+    try { google.script.run.logout(); } catch (e) {}
+    sessionStorage.removeItem('mx_token');
+    sessionStorage.removeItem('isAdminLoggedIn');
+    setTimeout(function () { location.reload(); }, 200);
+  }
+
+  // ===== Loads the app's other files, one after another =====
+  (function () {
+    var FILES = ['Scripts.html', 'MonthlyPanel.html', 'AddonsPanel.html', 'SmartPaste.html'];
+
+    function problem(msg) {
+      var d = document.createElement('div');
+      d.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:100002;background:#b42318;color:#fff;padding:10px 12px;border-radius:12px;font:600 14px/1.4 sans-serif;';
+      d.textContent = msg;
+      document.body.appendChild(d);
+    }
+
+    function finish() {
+      if (document.readyState === 'complete' && typeof window.onload === 'function') window.onload();
+    }
+
+    function load(i) {
+      if (i >= FILES.length) { finish(); return; }
+      fetch(FILES[i] + '?t=' + Date.now()).then(function (r) {
+        if (!r.ok) throw new Error('File not found: ' + FILES[i]);
+        return r.text();
+      }).then(function (html) {
+        document.body.appendChild(document.createRange().createContextualFragment(html));
+        load(i + 1);
+      }).catch(function (e) { problem(e.message); });
+    }
+
+    if (typeof ENGINE_URL === 'undefined') {
+      problem('config.js is missing or wrong. Please check it.');
+    } else {
+      load(0);
+    }
+  })();
+
+  // ===== Icons: static icons + automatic swap of emoji in the app's own texts =====
+  (function () {
+    var MAP = {
+      '⚓': 'anchor', '🚢': 'ship', '⚡': 'zap', '📤': 'upload', '📥': 'download', '💬': 'message-circle',
+      '📋': 'clipboard-list', '✕': 'x', '✖': 'x', '✏': 'pencil', '✅': 'check-circle', '🔍': 'search',
+      '💵': 'banknote', '🏷': 'tag', '🧾': 'receipt', '👤': 'user', '📄': 'file-text', '🌐': 'globe',
+      '⚙': 'settings', '🌟': 'star', '📌': 'pin', '📊': 'bar-chart-3', '📅': 'calendar', '🎨': 'palette',
+      '🖼': 'image', '🎥': 'video', '🔒': 'lock', '💾': 'save', '↻': 'refresh-cw', '➔': 'chevron-right',
+      '⬅': 'arrow-left', '←': 'arrow-left', '⚠': 'alert-triangle', '✓': 'check', '✗': 'x', '🗑': 'trash-2',
+      '💰': 'coins', '📷': 'camera', '👁': 'eye', '↩': 'undo-2', '▾': 'chevron-down', '🎉': 'check-circle',
+      '🏦': 'landmark', '🔢': 'hash', '🤝': 'handshake', '🆔': 'hash', '💸': 'send', '📈': 'trending-up', '🚀': 'send'
+    };
+    var DOT = { '🔴': 'neg', '🟢': 'pos' };
+    var keys = Object.keys(MAP).concat(Object.keys(DOT)).sort(function (a, b) { return b.length - a.length; });
+    var re = new RegExp('(' + keys.join('|') + ')\\uFE0F?|[\\u{1F1E6}-\\u{1F1FF}]{2}\\uFE0F?|[\\u{1F300}-\\u{1FAFF}]\\uFE0F?', 'gu');
+    var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, OPTION: 1, TITLE: 1, NOSCRIPT: 1, INPUT: 1, svg: 1 };
+    var timer = null;
+    var obs = null;
+
+    function walk(root) {
+      if (!window.lucide) return;
+      var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+      var nodes = [], n;
+      while ((n = w.nextNode())) {
+        if (n.nodeValue && n.nodeValue.search(re) > -1 && n.parentNode && !SKIP[n.parentNode.nodeName]) nodes.push(n);
+      }
+      nodes.forEach(function (t) {
+        var s = t.nodeValue, frag = document.createDocumentFragment(), last = 0, m;
+        re.lastIndex = 0;
+        while ((m = re.exec(s)) !== null) {
+          if (m.index > last) frag.appendChild(document.createTextNode(s.slice(last, m.index)));
+          var key = m[1];
+          if (key && (MAP[key] || DOT[key])) {
+            var i = document.createElement('i');
+            if (MAP[key]) { i.setAttribute('data-lucide', MAP[key]); }
+            else { i.setAttribute('data-lucide', 'circle'); i.className = 'dot-' + DOT[key]; }
+            frag.appendChild(i);
+          }
+          last = m.index + m[0].length;
+        }
+        if (last < s.length) frag.appendChild(document.createTextNode(s.slice(last)));
+        t.parentNode.replaceChild(frag, t);
+      });
+      lucide.createIcons({ attrs: { 'stroke-width': 1.75 } });
+    }
+
+    function run() {
+      if (obs) obs.disconnect();
+      try { walk(document.documentElement); } catch (e) { console.error(e); }
+      if (obs) obs.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+    }
+
+    obs = new MutationObserver(function () { clearTimeout(timer); timer = setTimeout(run, 40); });
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
+  })();
+</script>
+
+</body>
+</html>/* Marine Exchange: neumorphism theme. Load last, just before </head>. */
+:root{
+  --bg:#e3e9f0; --surface:#e3e9f0; --card-bg:#e3e9f0; --line:#cfd8e3;
+  --ink:#16385c; --muted:#47556b; --faint:#64718a;
+  --up:6px 6px 14px #b8c2d0, -6px -6px 14px #ffffff;
+  --up-s:3px 3px 7px #b8c2d0, -3px -3px 7px #ffffff;
+  --down:inset 3px 3px 7px #bcc6d4, inset -3px -3px 7px #ffffff;
+  --r-out:20px; --r-out2:24px; --r-in:12px;
+}
+#wallpaperOverlay{background:transparent}
+
+/* Raised: cards and containers */
+html body :is(.surface,.card,.fintech-card,.metric-card-box,#loginScreen,#menuCardsListView,
+  #customerCardsContainer,#recentCardsContainer,#duesListBody,#monthlyAcctBody,
+  .modal-content,#pdfActionCard,.ax-card,.mx-card){
+  background:var(--bg)!important; border:0!important; box-shadow:var(--up)!important;
+}
+html body .stats{gap:12px; background:transparent!important; box-shadow:none!important; overflow:visible; padding:0!important}
+html body .stat{background:var(--bg); border-radius:16px; box-shadow:var(--up-s)}
+
+/* Bars */
+html body :is(.topbar,.sidenav,.form-actions,.modal-footer){background:var(--bg)!important; border-color:var(--line)!important}
+html body .list-row, html body .menu-launcher-card{background:transparent!important}
+
+/* Pressed in: fields and summaries */
+html body :is(.form-control,.form-select,#confirmSummaryBody,.profit-line){
+  background-color:var(--bg)!important; border:1px solid transparent!important; box-shadow:var(--down)!important;
+}
+html body .profit-line{padding:12px; border-radius:var(--r-in)}
+
+/* Buttons */
+html body :is(.btn,.icon-btn,.navlink){
+  background:var(--bg)!important; border:0!important; border-radius:var(--r-in)!important;
+  color:var(--ink)!important; box-shadow:var(--up-s)!important;
+}
+html body :is(.btn-danger,.btn-outline-danger){color:var(--neg)!important}
+/* Main actions stay solid so they stand out */
+html body :is(.btn-fintech,.btn-success){background:var(--ink)!important; color:#fff!important}
+html body :is(.btn:active,.icon-btn:active,.list-row:active),
+html body .navlink.active{box-shadow:var(--down)!important}
+html body .navlink.active{font-weight:700}
+html body .btn:is(.btn-fintech,.btn-success):active{box-shadow:inset 3px 3px 8px #0b2038!important}
+
+/* Dark headers become part of the surface */
+html body :is(.modal-header,.offcanvas-header,#pdfActionCard .bg-dark){background:var(--bg)!important; color:var(--ink)!important}
+html body .btn-close-white{filter:none}
+
+html body .story-ring{box-shadow:var(--up-s)!important}
+html body .customer-avatar-inner{background:var(--bg); border-color:var(--bg)}
+html body .customer-scroll-container{padding:8px}
+
+/* Keyboard focus stays visible */
+html body :is(button,a,input,select,textarea):focus-visible{outline:2px solid var(--ink)!important; outline-offset:2px}
